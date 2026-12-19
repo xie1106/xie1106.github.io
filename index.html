@@ -319,6 +319,14 @@
     .result-count{width:100%;margin-left:0}
     .card-del,.card-pin{opacity:1}
   }
+  .btn:disabled{opacity:.55;cursor:wait}
+  .board-hint{font-size:12px;color:var(--muted);margin-bottom:14px;display:flex;gap:12px;flex-wrap:wrap}
+  .card:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+  .card:focus-within .card-actions button{opacity:1;pointer-events:auto}
+  .card.dragging{transform:none;animation:none}
+  .repo-source{display:inline-flex;align-items:center;gap:6px;margin:3px 10px 3px 0}
+  .repo-source button{color:var(--rose);padding:2px 5px}
+  @media(pointer:coarse){.card-edit,.card-pin,.card-del{opacity:1}.card{touch-action:pan-y}}
 </style>
 </head>
 <body>
@@ -340,13 +348,14 @@
     </div>
     <div class="tool-group">
       <select class="sort-sel" id="sortSel">
+        <option value="manual">手动排序</option>
         <option value="updated">最近更新</option>
         <option value="created">最新创建</option>
         <option value="name">名称排序</option>
       </select>
-      <button class="btn" id="refreshBtn" title="重新同步">
+      <button class="btn" id="refreshBtn" title="手动更新卡片库，保留已添加卡片">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
-        同步
+        手动同步
       </button>
       <button class="btn btn-trash" id="addBtn" title="从 Git 仓库内容中选择要展示的卡片">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
@@ -363,6 +372,7 @@
 </div>
 
 <main class="main">
+  <div class="board-hint"><span>拖动卡片调整顺序 · 手机长按后拖动 · 键盘 Alt + 方向键移动</span><span id="lastSync" role="status"></span></div>
   <div class="grid" id="grid"></div>
 </main>
 
@@ -370,10 +380,10 @@
   同步 Git 仓库内容 · 自主选择展示卡片 · 手机长按卡片可拖拽排序 · 手动同步，已选卡片不会被自动改动
 </footer>
 
-<div class="modal-mask" id="libModal">
+<div class="modal-mask" id="libModal" role="dialog" aria-modal="true" aria-labelledby="libraryTitle">
   <div class="modal" style="max-width:560px">
     <div class="modal-head">
-      <h3>卡片库 · 从 Git 仓库内容中选择</h3>
+      <h3 id="libraryTitle">卡片库 · 从 Git 仓库内容中选择</h3>
       <button class="modal-close" id="libCloseBtn">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
       </button>
@@ -386,11 +396,19 @@
       <button class="btn" id="libAddAllBtn" title="添加当前同步到的全部网页">全部添加</button>
       <button class="btn" id="libClearBtn" title="清空已选卡片">清空选择</button>
     </div>
+    <div class="lib-add repo-add">
+      <label for="repoUrl" style="width:100%;font-size:13px;font-weight:600">添加 GitHub 仓库</label>
+      <input id="repoUrl" class="inp-url" type="text" placeholder="https://github.com/用户名/仓库名 或 用户名/仓库名" autocomplete="off">
+      <button class="btn" id="repoAddBtn">读取网页</button>
+      <div id="repoStatus" role="status" style="width:100%;font-size:12px;color:var(--muted)"></div>
+      <div id="repoSources" style="width:100%;font-size:12px;color:var(--muted)"></div>
+    </div>
     <div class="lib-add">
       <input id="siteUrl" class="inp-url" type="text" placeholder="添加任意网站地址，如 https://example.com" autocomplete="off">
       <input id="siteTitle" class="inp-title" type="text" placeholder="标题（留空自动抓取）" maxlength="60" autocomplete="off">
       <button class="btn btn-primary" id="siteAddBtn" style="background:var(--accent);color:#fff;border:none">添加网站</button>
     </div>
+    <p class="lib-hint" style="margin:12px 22px 0">同步只更新待选库。已添加卡片的标题、链接、顺序和置顶保持不变；拖动卡片可调整位置。</p>
     <div class="modal-body" id="libBody"></div>
   </div>
 </div>
@@ -406,7 +424,7 @@
     <div class="modal-body" style="padding:20px">
       <p style="font-size:12px;color:var(--muted);line-height:1.7;margin-bottom:10px">
         <b style="color:var(--text)">跨设备同步</b>：在本机配置一次同步令牌，之后本机所选卡片、添加的网站会自动上传到云端，
-        手机或其他电脑打开网页即可看到同样的卡片。<br>
+        新设备首次打开时会载入云端卡片。已有本机卡片会优先保留；「手动同步」仅更新仓库内容。<br>
         令牌只保存在本机浏览器，不会写进网页。建议创建<b>仅限本仓库</b>、权限为 <code>Contents: Read and write</code> 的令牌。
       </p>
       <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
@@ -479,14 +497,15 @@
   const API_REPOS = `https://api.github.com/users/${user}/repos?sort=updated&per_page=100`;
   const REPOS_CACHE_RAW = `https://raw.githubusercontent.com/${user}/${user}.github.io/main/repos-cache.json`;
   const CATALOG_CACHE_RAW = `https://raw.githubusercontent.com/${user}/${user}.github.io/main/catalog-cache.json`;
-  const API_CONTENTS = name => `https://api.github.com/repos/${user}/${name}/contents`;
   const PAGES_BASE = `https://${user}.github.io`;
   const CACHE_KEY = `reporthub:v6:${user}`;
   const SELECTED_KEY = `reporthub:selected:v1:${user}`; // 已选择的卡片（白名单）
   const SEL_EDIT_TS_KEY = `reporthub:sel-edit-ts:${user}`; // 本机最后一次【手动】改动卡片选择的时刻（用于跨设备合并）
   const SITES_KEY = `reporthub:sites:v1:${user}`;        // 自定义网站列表
+  const BOARD_KEY = `reporthub:board:v1:${user}`;
+  const REPO_SOURCES_KEY = `reporthub:repos:v1:${user}`;
+  const savedBoard = readStored(BOARD_KEY, null);
   const ORDER_KEY = `reporthub:order:v4:${user}`;
-  const CACHE_TTL = 1000 * 60 * 120;
   // 云端同步：置顶 & 排序数据存储在仓库 _prefs.json 中
   const PREFS_FILE = "_prefs.json";
   const PREFS_API = `https://api.github.com/repos/${user}/${user}.github.io/contents/${PREFS_FILE}`;
@@ -588,7 +607,11 @@
   let allItems = [];
   let metaMap = {};          // url -> {title, desc, h1}
   let currentCategory = "all";
-  let selectedSet = new Set(loadSelected());
+  let selectedSet = new Set(savedBoard && Array.isArray(savedBoard.selected) ? savedBoard.selected : loadSelected());
+  let boardSnapshots = savedBoard && savedBoard.cards || {};
+  let customRepos = savedBoard && savedBoard.repos || readStored(REPO_SOURCES_KEY, []);
+  let syncBusy = false;
+  let boardStorageWarning = false;
 
   // 置顶 & 自定义顺序
   let pinnedList = [];
@@ -598,7 +621,7 @@
 
   function loadPinnedOrder(){
     try{
-      const raw = localStorage.getItem(ORDER_KEY);
+      const raw = savedBoard ? JSON.stringify({pinned:savedBoard.pinned || [],order:savedBoard.order || []}) : localStorage.getItem(ORDER_KEY);
       if(!raw){ pinnedList = []; customOrder = []; }
       else{ const o = JSON.parse(raw); pinnedList = o.pinned || []; customOrder = o.order || []; }
     }catch(e){ pinnedList = []; customOrder = []; }
@@ -613,6 +636,7 @@
     }catch(e){}
   }
   function savePinnedOrder(){
+    persistBoard();
     try{ localStorage.setItem(ORDER_KEY, JSON.stringify({pinned:pinnedList, order:customOrder})); }catch(e){}
     saveCloudPrefs();
   }
@@ -623,10 +647,12 @@
     try{ customNames = JSON.parse(localStorage.getItem(NAMES_KEY) || "{}"); }catch(e){ customNames = {}; }
   }
   function saveCustomNames(){
+    persistBoard();
     try{ localStorage.setItem(NAMES_KEY, JSON.stringify(customNames)); }catch(e){}
     saveCloudPrefs(true);
   }
   loadCustomNames();
+  if(savedBoard && savedBoard.names) customNames = savedBoard.names;
 
   // ---- 云端同步（卡片选择、自定义网站、置顶 & 排序 跨设备同步）----
   let cloudSaveTimer = null;
@@ -639,91 +665,37 @@
   // （这样电脑端新加的卡片能同步到手机端；本机刚改的内容也不会被旧云端数据覆盖）
   // 返回是否有变化
   function markSelEdit(){ try{ localStorage.setItem(SEL_EDIT_TS_KEY, new Date().toISOString()); }catch(e){} }
-  function sameStrSet(arr){
-    const a = new Set(arr || []);
-    if(a.size !== selectedSet.size) return false;
-    for(const k of selectedSet){ if(!a.has(k)) return false; }
-    return true;
-  }
+
+
   function applyCloudPrefs(cloud){
-    let changed = false;
-    let localEditTs = null;
-    try{ localEditTs = localStorage.getItem(SEL_EDIT_TS_KEY); }catch(e){}
-    const cloudUpdated = cloud.updated ? new Date(cloud.updated).getTime() : 0;
-    const localEditMs = localEditTs ? new Date(localEditTs).getTime() : 0;
-    // 云端比本机手动改动更新（本机从未手动改过时也视为云端更新）
-    const cloudWins = cloudUpdated > 0 && cloudUpdated > localEditMs;
-
-    // 卡片选择
-    let hasLocalSel = false;
-    try{ hasLocalSel = localStorage.getItem(SELECTED_KEY) !== null; }catch(e){}
-    if(Array.isArray(cloud.selected) && (!hasLocalSel || cloudWins)){
-      if(!sameStrSet(cloud.selected)){
-        selectedSet = new Set(cloud.selected);
-        try{ localStorage.setItem(SELECTED_KEY, JSON.stringify([...selectedSet])); }catch(e){}
-        changed = true;
-      }
+    // Cloud preferences bootstrap a new browser only. A repository refresh never
+    // replaces an existing board or reintroduces removed cards / cancelled pins.
+    if(!cloud || savedBoard || localStorage.getItem(BOARD_KEY)) return false;
+    const hasLocalSelection = localStorage.getItem(SELECTED_KEY) !== null;
+    if(!hasLocalSelection && Array.isArray(cloud.selected)){
+      selectedSet = new Set(cloud.selected);
+      localStorage.setItem(SELECTED_KEY, JSON.stringify([...selectedSet]));
     }
-
-    // 自定义网站
-    let hasLocalSites = false;
-    try{ hasLocalSites = localStorage.getItem(SITES_KEY) !== null; }catch(e){}
-    const cloudSitesArr = Array.isArray(cloud.sites) ? cloud.sites.filter(s => s && s.url) : null;
-    if(cloudSitesArr && (!hasLocalSites || cloudWins)){
-      const localUrls = customSites.map(s => s.url).sort().join("|");
-      const cloudUrls = cloudSitesArr.map(s => s.url).sort().join("|");
-      if(localUrls !== cloudUrls){
-        customSites = cloudSitesArr.map(cs => ({
-          id: cs.id || "s" + Math.random().toString(36).slice(2, 10),
-          url: cs.url,
-          title: cs.title || "",
-          addedAt: cs.addedAt || new Date().toISOString()
-        }));
-        try{ localStorage.setItem(SITES_KEY, JSON.stringify(customSites)); }catch(e){}
-        ensureSites();
-        changed = true;
-      }
+    if(localStorage.getItem(SITES_KEY) === null && Array.isArray(cloud.sites)){
+      customSites = cloud.sites.filter(s => s && /^https?:\/\//i.test(s.url));
+      localStorage.setItem(SITES_KEY, JSON.stringify(customSites));
     }
-
-    // 置顶：并集合并（任一设备置顶的都保留，防止丢失）
-    if(cloud.pinned && Array.isArray(cloud.pinned) && cloud.pinned.length > 0){
-      const beforeSize = pinnedList.length;
-      const mergedPinned = [...new Set([...pinnedList, ...cloud.pinned])];
-      if(mergedPinned.length !== beforeSize){
-        pinnedList = mergedPinned;
-        pinnedSet = new Set(pinnedList);
-        try{ localStorage.setItem(ORDER_KEY, JSON.stringify({pinned:pinnedList, order:customOrder})); }catch(e){}
-        changed = true;
-      }
+    if(localStorage.getItem(ORDER_KEY) === null){
+      pinnedList = (cloud.pinned || []).filter(k => selectedSet.has(k));
+      pinnedSet = new Set(pinnedList);
+      customOrder = Array.isArray(cloud.order) ? cloud.order.slice() : [];
+      localStorage.setItem(ORDER_KEY, JSON.stringify({pinned:pinnedList,order:customOrder}));
     }
-
-    // 排序：只追加云端有但本地没有的 key（不覆盖本地排序）
-    if(cloud.order && Array.isArray(cloud.order) && cloud.order.length > 0){
-      const beforeLen = customOrder.length;
-      const mergedOrder = [...new Set([...customOrder, ...cloud.order])];
-      if(mergedOrder.length !== beforeLen){
-        customOrder = mergedOrder;
-        try{ localStorage.setItem(ORDER_KEY, JSON.stringify({pinned:pinnedList, order:customOrder})); }catch(e){}
-        changed = true;
-      }
+    if(localStorage.getItem(NAMES_KEY) === null && cloud.names){
+      customNames = cloud.names;
+      localStorage.setItem(NAMES_KEY, JSON.stringify(customNames));
     }
-
-    // 自定义名称：合并云端（云端覆盖空值，本地有则保留本地）
-    if(cloud.names && typeof cloud.names === "object"){
-      let namesChanged = false;
-      for(const k in cloud.names){
-        if(!customNames[k]){
-          customNames[k] = cloud.names[k];
-          namesChanged = true;
-        }
-      }
-      if(namesChanged){
-        try{ localStorage.setItem(NAMES_KEY, JSON.stringify(customNames)); }catch(e){}
-        changed = true;
-      }
+    if(!hasLocalSelection && cloud.cards && typeof cloud.cards === "object") boardSnapshots = cloud.cards;
+    if(localStorage.getItem(REPO_SOURCES_KEY) === null && Array.isArray(cloud.repos)){
+      customRepos = cloud.repos.filter(r => r && /^[a-z0-9_.-]+\/[a-z0-9_.-]+$/i.test(r.full_name));
+      localStorage.setItem(REPO_SOURCES_KEY, JSON.stringify(customRepos));
     }
-
-    return changed;
+    return true;
   }
 
   // 检查本地是否有云端没有的数据（需要上传同步）
@@ -738,15 +710,7 @@
            Object.keys(customNames).some(k => !cloudNames[k]);
   }
 
-  // 云端偏好是否比本地最近一次修改更新（用于卡片选择的合并冲突）
-  function cloudIsNewer(cloud){
-    try{
-      if(!cloud.updated) return true; // 无时间戳视为云端较新
-      const local = localStorage.getItem(PREFS_TS_KEY);
-      if(!local) return true;
-      return new Date(cloud.updated) > new Date(local);
-    }catch(e){ return false; }
-  }
+
 
   // 读取站点自带 JSON：同源路径优先 → jsDelivr CDN（国内可达性优于 raw）→ raw。
   // 返回解析后的 JSON 或 null
@@ -836,9 +800,6 @@
       for(let attempt = 0; attempt < 3; attempt++){
         try{
           // 先读取云端当前数据，合并后再上传（防止覆盖其他设备的数据）
-          let cloudPinned = [];
-          let cloudOrder = [];
-          let cloudNames = {};
           let sha = null;
           try{
             const cacheBust = `?t=${Date.now()}`;
@@ -849,12 +810,8 @@
             if(getRes.ok){
               const fileData = await getRes.json();
               sha = fileData.sha;
-              if(fileData.content){
-                const cloudJson = JSON.parse(decodeURIComponent(escape(atob(fileData.content.replace(/\s/g,"")))));
-                cloudPinned = cloudJson.pinned || [];
-                cloudOrder = cloudJson.order || [];
-                cloudNames = cloudJson.names || {};
-              }
+
+
             }
           }catch(e){}
 
@@ -862,12 +819,12 @@
           const mergedSelected = [...selectedSet];
           // 自定义网站：本地覆盖云端（最后写入者优先，删除也能同步）
           const mergedSites = [...customSites];
-          // 置顶：并集合并（仅保留仍被选择的卡片）
-          const mergedPinned = [...new Set([...pinnedList, ...cloudPinned])].filter(k => mergedSelected.includes(k));
+          // 上传当前完整状态，取消置顶和删除名称也应生效
+          const mergedPinned = pinnedList.filter(k => selectedSet.has(k));
           // 排序用本地覆盖（用户最近操作的优先）
-          const mergedOrder = customOrder.length > 0 ? customOrder : cloudOrder;
-          // 自定义名称：本地覆盖云端（本地优先，但保留云端有本地没有的）
-          const mergedNames = Object.assign({}, cloudNames, customNames);
+          const mergedOrder = customOrder.slice();
+          // 自定义名称保存当前值，避免恢复已清除的名称
+          const mergedNames = Object.assign({}, customNames);
 
           const content = btoa(unescape(encodeURIComponent(JSON.stringify({
             selected: mergedSelected,
@@ -875,6 +832,9 @@
             pinned: mergedPinned,
             order: mergedOrder,
             names: mergedNames,
+            cards: boardSnapshots,
+            repos: customRepos,
+            version: 2,
             pwdHash: cloudPwdHash || "",
             updated: now
           }))));
@@ -941,11 +901,16 @@
 
   // ---- 工具函数 ----
   function pageUrl(repoName, fileName){
-    if(fileName === "index.html" || fileName === "index.htm") return `${PAGES_BASE}/${repoName}/`;
-    return `${PAGES_BASE}/${repoName}/${fileName}`;
+    const base = repoName.toLowerCase() === (user + ".github.io").toLowerCase() ? PAGES_BASE + "/" : PAGES_BASE + "/" + encodeURIComponent(repoName) + "/";
+    return base + (/^index\.html?$/i.test(fileName) ? "" : fileName.split("/").map(encodeURIComponent).join("/"));
   }
 
-  function itemKey(item){ return item.isSite ? "site:" + item.url : `${item.repo.name}/${item.fileName}`; }
+  function itemKey(item){
+    if(item.isSite) return "site:" + item.url;
+    const owner = item.repo.owner?.login || item.repo.full_name?.split("/")[0] || user;
+    const repoName = owner.toLowerCase() === user.toLowerCase() ? item.repo.name : owner + "/" + item.repo.name;
+    return repoName + "/" + item.fileName;
+  }
 
   function relativeTime(iso){
     const d = new Date(iso); const now = Date.now();
@@ -995,6 +960,7 @@
   }
   let saveSelTimer = null;
   function saveSelected(syncNow){
+    captureBoard();
     try{ localStorage.setItem(SELECTED_KEY, JSON.stringify([...selectedSet])); }catch(e){}
     markSelEdit();
     updateAddBadge();
@@ -1016,6 +982,7 @@
     try{ customSites = JSON.parse(localStorage.getItem(SITES_KEY) || "[]"); }catch(e){ customSites = []; }
   }
   loadCustomSites();
+  if(savedBoard && Array.isArray(savedBoard.sites)) customSites = savedBoard.sites;
 
   // 自定义网站转为卡片项（与 Git 仓库扫描项结构对齐）
   function sitesToItems(){
@@ -1040,10 +1007,11 @@
 
   // 将最新自定义网站合并进 allItems（Git 仓库项重建后调用）
   function ensureSites(){
-    allItems = allItems.filter(it => !it.isSite).concat(sitesToItems());
+    allItems = mergeBoard(allItems.filter(it => !it.isSite).concat(sitesToItems()));
   }
 
   function saveCustomSites(syncNow){
+    persistBoard();
     try{ localStorage.setItem(SITES_KEY, JSON.stringify(customSites)); }catch(e){}
     markSelEdit();
     ensureSites();
@@ -1061,7 +1029,8 @@
     if(!/^https?:\/\//i.test(url)) url = "https://" + url;
     try{
       const u = new URL(url);
-      if(!u.hostname.includes(".")) throw new Error("bad host");
+      if(!["https:","http:"].includes(u.protocol) || !u.hostname.includes(".")) throw new Error("bad host");
+      url = u.href;
     }catch(e){
       toastShow("网站地址无效", "err"); return;
     }
@@ -1100,8 +1069,58 @@
     customOrder = customOrder.filter(k => k !== key);
     delete customNames[key];
     customSites = customSites.filter(x => x.id !== id);
+    saveSelected(false);
+    savePinnedOrder();
+    saveCustomNames();
     saveCustomSites(true);
     toastShow(`已删除网站「${s.title || s.url}」`, "ok");
+  }
+
+  function readStored(key, fallback){
+    try{ const value = localStorage.getItem(key); return value ? JSON.parse(value) : fallback; }
+    catch(e){ return fallback; }
+  }
+  function cloneData(value){ return JSON.parse(JSON.stringify(value)); }
+  function itemMeta(item){
+    const snap = boardSnapshots[itemKey(item)];
+    return selectedSet.has(itemKey(item)) && snap ? snap.meta || {} : metaMap[item.url] || {};
+  }
+  function persistBoard(){
+    try{
+      localStorage.setItem(BOARD_KEY, JSON.stringify({version:1, cards:boardSnapshots,
+        selected:[...selectedSet], order:customOrder, pinned:pinnedList,
+        names:customNames, sites:customSites, repos:customRepos}));
+    }catch(e){
+      if(!boardStorageWarning){
+        boardStorageWarning = true;
+        toastShow("浏览器存储失败，本次改动暂未保存，请勿关闭页面", "err");
+      }
+    }
+  }
+  function captureBoard(){
+    for(const item of allItems){
+      const key = itemKey(item);
+      if(selectedSet.has(key) && !Object.hasOwn(boardSnapshots, key)){
+        boardSnapshots[key] = {item:cloneData(item), meta:cloneData(metaMap[item.url] || {})};
+      }
+    }
+    for(const key of Object.keys(boardSnapshots)) if(!selectedSet.has(key)) delete boardSnapshots[key];
+    const unseen = allItems.filter(item => selectedSet.has(itemKey(item)) && !customOrder.includes(itemKey(item)));
+    if(!localStorage.getItem(BOARD_KEY)) unseen.sort((a,b) => new Date(b.updatedAt) - new Date(a.updatedAt));
+    customOrder = [...new Set(customOrder.filter(k => selectedSet.has(k)).concat(unseen.map(itemKey), [...selectedSet]))];
+    persistBoard();
+  }
+  function mergeBoard(catalog){
+    const merged = new Map(catalog.map(item => [itemKey(item), item]));
+    for(const [key, snap] of Object.entries(boardSnapshots)){
+      if(selectedSet.has(key) && snap && snap.item) merged.set(key, cloneData(snap.item));
+    }
+    return [...merged.values()];
+  }
+  function showLastSync(){
+    const cache = loadAnyCache();
+    const label = document.querySelector("#lastSync");
+    if(label) label.textContent = cache?.t ? "上次手动同步：" + new Date(cache.t).toLocaleString("zh-CN") : "尚未手动同步";
   }
 
   // ---- 抓取页面标题 ----
@@ -1135,7 +1154,7 @@
 
   async function fetchRepos(){
     try{
-      const res = await fetchWithTimeout(API_REPOS, {headers:apiHeaders()}, 8000);
+      const res = await fetchWithTimeout(API_REPOS + "&page=1", {headers:apiHeaders()}, 8000);
       if(res.status === 403){
         const remain = res.headers.get("X-RateLimit-Remaining");
         if(remain === "0") throw new Error("RATE_LIMIT");
@@ -1143,7 +1162,17 @@
       }
       if(!res.ok) throw new Error("HTTP " + res.status);
       usedReposCache = false;
-      return res.json();
+      const repos = await res.json();
+      if(!Array.isArray(repos)) throw new Error("仓库列表格式无效");
+      let batch = repos;
+      for(let page = 2; batch.length === 100; page++){
+        const response = await fetchWithTimeout(API_REPOS + "&page=" + page, {headers:apiHeaders()}, 8000);
+        if(!response.ok) throw new Error("仓库分页读取失败");
+        batch = await response.json();
+        if(!Array.isArray(batch)) throw new Error("仓库列表格式无效");
+        repos.push(...batch);
+      }
+      return repos;
     }catch(e){
       // API 限流/失败时兜底：仓库快照（同源 → jsDelivr → raw）→ 内置数据
       const fb = await fetchReposCache();
@@ -1165,52 +1194,101 @@
     return null;
   }
 
-  // 扫描仓库根目录的所有 HTML 文件
-  async function fetchRepoHtmlFiles(repoName){
+  // Scan the published branch recursively, including nested HTML pages.
+  async function scanRepository(repo){
+    const owner = repo.owner?.login || repo.full_name?.split("/")[0] || user;
+    const fullName = owner + "/" + repo.name;
+    let pages = null;
     try{
-      const res = await fetchWithTimeout(API_CONTENTS(repoName), {headers:apiHeaders()}, 8000);
-      if(res.ok){
-        const files = await res.json();
-        if(Array.isArray(files)){
-          const htmls = files.filter(f => f.type === "file" && /\.html?$/i.test(f.name)).map(f => f.name);
-          if(htmls.length) return htmls;
-        }
-      }
+      const response = await fetchWithTimeout("https://api.github.com/repos/" + fullName + "/pages", {headers:apiHeaders()}, 8000);
+      if(response.ok) pages = await response.json();
     }catch(e){}
-    // API 失败/限流时兜底：探测 Pages 站点（不走 API 限额）
-    // 注意排除 GitHub Pages 为无 index 目录自动生成的 Jekyll 默认页（标题=仓库名）
+    const branch = pages?.source?.branch || repo.default_branch || "main";
+    const sourcePath = (pages?.source?.path || "/").replace(/^\/+|\/+$/g, "");
+    const response = await fetchWithTimeout("https://api.github.com/repos/" + fullName + "/git/trees/" + encodeURIComponent(branch) + "?recursive=1", {headers:apiHeaders()}, 12000);
+    if(!response.ok) throw new Error(response.status === 403 || response.status === 429 ? "API 限流或无权访问 " + fullName : "读取 " + fullName + " 失败（" + response.status + "）");
+    const tree = await response.json();
+    if(tree.truncated) throw new Error(fullName + " 文件列表过大，扫描不完整，请添加具体网页地址");
+    const files = (tree.tree || []).filter(f => f.type === "blob" && /\.html?$/i.test(f.path)
+      && !/(^|\/)(node_modules|vendor|\.git|\.github)(\/|$)/i.test(f.path)
+      && (!sourcePath || f.path.startsWith(sourcePath + "/")));
+    const published = !!(pages || repo.has_pages);
+    const base = (pages?.html_url || (owner.toLowerCase() === user.toLowerCase() ? pageUrl(repo.name, "index.html")
+      : "https://" + owner + ".github.io/" + (repo.name.toLowerCase() === (owner + ".github.io").toLowerCase() ? "" : encodeURIComponent(repo.name) + "/"))).replace(/\/?$/, "/");
+    return files.map(file => {
+      const path = sourcePath ? file.path.slice(sourcePath.length + 1) : file.path;
+      const encodedPath = path.split("/").map(encodeURIComponent).join("/");
+      return {repo:Object.assign({}, repo, {owner:{login:owner},full_name:fullName,html_url:"https://github.com/" + fullName}),
+        fileName:file.path, url:published ? base + encodedPath.replace(/(^|\/)index\.html?$/i, "$1")
+          : "https://github.com/" + fullName + "/blob/" + encodeURIComponent(branch) + "/" + file.path.split("/").map(encodeURIComponent).join("/"),
+        title:file.path.replace(/\.html?$/i, ""),desc:repo.description || "",
+        updatedAt:repo.updated_at,createdAt:repo.created_at,sourceOnly:!published};
+    });
+  }
+  function parseRepoAddress(value){
+    let text = value.trim().replace(/\.git\/?$/, "").replace(/\/$/, "");
+    if(/^https?:/i.test(text)){
+      const address = new URL(text);
+      if(address.hostname.toLowerCase() !== "github.com" || address.username || address.password || address.search || address.hash) throw new Error("请输入 GitHub 仓库首页地址");
+      text = address.pathname.replace(/^\//, "");
+    }
+    if(!/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\/[a-z0-9_.-]+$/i.test(text) || /\/(?:\.|\.\.)$/.test(text)) throw new Error("格式：用户名/仓库名，或完整 GitHub 仓库地址");
+    return text;
+  }
+  function renderRepoSources(){
+    const box = document.querySelector("#repoSources");
+    box.innerHTML = customRepos.map(repo => '<span class="repo-source">' + escapeHtml(repo.full_name) + '<button type="button" data-remove-repo="' + escapeHtml(repo.full_name) + '" title="停止同步此仓库，保留已添加卡片">移除来源</button></span>').join("");
+    box.querySelectorAll("[data-remove-repo]").forEach(button => button.addEventListener("click", () => {
+      customRepos = customRepos.filter(repo => repo.full_name !== button.dataset.removeRepo);
+      localStorage.setItem(REPO_SOURCES_KEY, JSON.stringify(customRepos));
+      persistBoard();
+      saveCloudPrefs(false);
+      renderRepoSources();
+      toastShow("已停止同步该来源，已添加卡片保持不变", "ok");
+    }));
+  }
+  async function addRepository(){
+    if(syncBusy) return;
+    const input = document.querySelector("#repoUrl"), status = document.querySelector("#repoStatus");
+    let fullName;
+    try{ fullName = parseRepoAddress(input.value); }
+    catch(e){ status.textContent = e.message; return; }
+    setSyncBusy(true);
+    status.textContent = "正在读取仓库及子目录中的网页…";
     try{
-      const probe = await fetchWithTimeout(`${PAGES_BASE}/${repoName}/`, {}, 6000);
-      if(probe.ok){
-        const txt = await probe.text();
-        const tm = txt.match(/<title>([^<]*)<\/title>/i);
-        const title = tm ? tm[1].trim().toLowerCase() : "";
-        const isAutoPage = /name="generator"\s+content="jekyll/i.test(txt) && title === repoName.toLowerCase();
-        if(!isAutoPage) return ["index.html"];
-      }
-    }catch(e){}
-    return [];
+      const response = await fetchWithTimeout("https://api.github.com/repos/" + fullName, {headers:apiHeaders()}, 12000);
+      if(!response.ok) throw new Error(response.status === 404 ? "仓库不存在或无权访问，请检查地址" : "读取失败（" + response.status + "），请稍后重试");
+      const repo = await response.json();
+      const items = await scanRepository(repo);
+      if(!items.length) throw new Error("未发现 HTML 网页，请检查仓库及 Pages 发布目录");
+      captureBoard();
+      const merged = new Map(allItems.map(item => [itemKey(item), item]));
+      items.forEach(item => merged.set(itemKey(item), item));
+      allItems = mergeBoard([...merged.values()]);
+      if(!customRepos.some(source => source.full_name.toLowerCase() === repo.full_name.toLowerCase())) customRepos.push(repo);
+      localStorage.setItem(REPO_SOURCES_KEY, JSON.stringify(customRepos));
+      persistBoard();
+      saveCloudPrefs(false);
+      saveCache(allItems, false);
+      renderRepoSources();
+      renderLibrary();
+      renderChips(allItems);
+      updateAddBadge();
+      applyFilter();
+      input.value = "";
+      status.textContent = "已读取 " + items.length + " 个网页，请在下方点击「添加」。" + (items[0].sourceOnly ? "此仓库未启用 Pages，链接将打开 GitHub 文件。" : "");
+      toastShow("仓库内容已加入待选库，现有卡片保持不变", "ok");
+    }catch(e){ status.textContent = e.message; toastShow(e.message, "err"); }
+    finally{ setSyncBusy(false); }
+  }
+  function setSyncBusy(busy){
+    syncBusy = busy;
+    refreshBtn.disabled = busy;
+    refreshBtn.setAttribute("aria-busy", String(busy));
+    document.querySelector("#repoAddBtn").disabled = busy;
   }
 
-  // 过滤分页：同一仓库下，非首页文件如果标题与首页相同，视为分页，不收录
-  function filterSubpages(items){
-    const repoIndexTitles = {};
-    items.forEach(it => {
-      if(it.fileName === "index.html" || it.fileName === "index.htm"){
-        const meta = metaMap[it.url] || {};
-        const title = (meta.title || "").trim();
-        if(title) repoIndexTitles[it.repo.name] = title;
-      }
-    });
-    return items.filter(it => {
-      if(it.fileName === "index.html" || it.fileName === "index.htm") return true;
-      const meta = metaMap[it.url] || {};
-      const title = (meta.title || "").trim();
-      const indexTitle = repoIndexTitles[it.repo.name];
-      if(!indexTitle || !title) return true;
-      return title !== indexTitle;
-    });
-  }
+
 
   // 构建网页项列表
   // 读取内置候选快照（限流/扫描失败时的兜底，保证候选完整且自带标题）
@@ -1242,24 +1320,20 @@
     }).catch(()=>{ /* 快照不可用时忽略，仅用 API 扫描结果 */ });
   }
 
+  let scanWarnings = [];
   async function buildItems(repos){
-    const items = [];
-    await Promise.all(
-      repos.map(async repo => {
-        const htmlFiles = await fetchRepoHtmlFiles(repo.name);
-        htmlFiles.forEach(fn => {
-          items.push({
-            repo, fileName: fn,
-            url: pageUrl(repo.name, fn),
-            title: repo.name,
-            desc: repo.description || "",
-            updatedAt: repo.updated_at,
-            createdAt: repo.created_at
-          });
-        });
-      })
-    );
-    return items;
+    scanWarnings = [];
+    const results = [];
+    // Bound concurrency to avoid bursts of API requests on large accounts.
+    let cursor = 0;
+    await Promise.all(Array.from({length:Math.min(4, repos.length)}, async () => {
+      while(cursor < repos.length){
+        const repo = repos[cursor++];
+        try{ results.push(...await scanRepository(repo)); }
+        catch(e){ scanWarnings.push(e.message); }
+      }
+    }));
+    return results;
   }
 
   // 筛选 has_pages 且非模板的仓库，并补全缓存条目可能缺失的 html_url
@@ -1277,7 +1351,7 @@
     items.forEach(it => {
       if(!selectedSet.has(itemKey(it))) return;
       counts.all++;
-      const cat = categorize(it, metaMap[it.url]);
+      const cat = categorize(it, itemMeta(it));
       counts[cat.key] = (counts[cat.key] || 0) + 1;
     });
     const list = [
@@ -1341,18 +1415,18 @@
     }
     resultCount.textContent = `共 ${items.length} 个`;
     grid.innerHTML = items.map((it,i)=>{
-      const meta = metaMap[it.url] || {};
+      const meta = itemMeta(it);
       const cat = categorize(it, meta);
       const key = itemKey(it);
       const defaultTitle = it.isSite
         ? (customNames[key] || meta.h1 || meta.title || it.title || it.repo.name)
-        : (meta.h1 || meta.desc || meta.title || it.title || it.repo.description || fileNameLabel(it.fileName));
+        : (meta.h1 || meta.title || it.title || it.repo.description || fileNameLabel(it.fileName));
       const customName = customNames[key];
       const shortTitle = customName || defaultTitle;
       const delay = Math.min(i*50, 400);
       const isPinned = pinnedSet.has(key);
       const isIndex = it.fileName === "index.html" || it.fileName === "index.htm";
-      return `<article class="card ${isPinned?'pinned':''} card-enter" style="animation-delay:${delay}ms" data-key="${escapeHtml(key)}">
+      return `<article tabindex="0" aria-label="${escapeHtml(shortTitle)}，Alt 加方向键移动" class="card ${isPinned?'pinned':''} card-enter" style="animation-delay:${delay}ms" data-key="${escapeHtml(key)}">
         <div class="card-actions">
           <button class="card-pin ${isPinned?'pinned':''}" data-pin="${escapeHtml(key)}" title="${isPinned?'取消置顶':'置顶'}">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="${isPinned?'currentColor':'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2 7h7l-5.5 4 2 7-5.5-4-5.5 4 2-7L3 9h7z"/></svg>
@@ -1368,7 +1442,7 @@
           <span class="badge ${cat.key}"><span class="dot"></span>${cat.label}</span>
           <span class="card-date" title="更新于 ${fmtDate(it.updatedAt)}">${relativeTime(it.updatedAt)}</span>
         </div>
-        <div class="card-title"><a href="${it.url}" target="_blank" rel="noopener">${escapeHtml(shortTitle)}</a></div>
+        <div class="card-title"><a href="${escapeHtml(it.url)}" target="_blank" rel="noopener">${escapeHtml(shortTitle)}</a></div>
         <div class="card-desc card-time">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
           更新于 ${fmtDate(it.updatedAt)}
@@ -1379,15 +1453,15 @@
             : `<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .3a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.2c-3.3.7-4-1.4-4-1.4-.6-1.4-1.3-1.8-1.3-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.7-.3-5.5-1.3-5.5-5.9 0-1.3.5-2.4 1.2-3.2 0-.3-.5-1.5.2-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.7 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .3z"/></svg> ${escapeHtml(it.repo.name)}<span class="sep">/</span>${escapeHtml(it.fileName)}${isIndex?'<span class="sep">(首页)</span>':''}`}
         </div>
         <div class="card-foot">
-          <a class="btn-primary" href="${it.url}" target="_blank" rel="noopener">
+          <a class="btn-primary" href="${escapeHtml(it.url)}" target="_blank" rel="noopener">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-            查看网页
+            ${it.sourceOnly ? "查看仓库文件" : "查看网页"}
           </a>
           <button class="btn-ghost" data-share="${escapeHtml(it.url)}" title="复制链接分享">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
             分享
           </button>
-          ${it.isSite ? "" : `<a class="btn-ghost" href="${it.repo.html_url}" target="_blank" rel="noopener" title="查看源码仓库">
+          ${it.isSite ? "" : `<a class="btn-ghost" href="${escapeHtml(it.repo.html_url)}" target="_blank" rel="noopener" title="查看源码仓库">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
             源码
           </a>`}
@@ -1471,18 +1545,9 @@
 
   // ---- 获取当前可见列表（仅已选择的卡片）----
   function getVisibleItems(){
-    return allItems.filter(it => {
-      if(!selectedSet.has(itemKey(it))) return false;
-      if(currentCategory !== "all" && categorize(it).key !== currentCategory) return false;
-      const q = searchInput.value.trim().toLowerCase();
-      if(q){
-        const meta = metaMap[it.url] || {};
-        const hay = [it.repo.name, it.repo.description, it.fileName, it.title, it.url, meta.title, meta.desc, meta.h1, customNames[itemKey(it)]]
-          .filter(Boolean).join(" ").toLowerCase();
-        if(!hay.includes(q)) return false;
-      }
-      return true;
-    });
+    // Use the displayed order, including search / category / sorting.
+    const items = new Map(allItems.map(item => [itemKey(item), item]));
+    return [...grid.querySelectorAll(".card")].map(card => items.get(card.dataset.key)).filter(Boolean);
   }
 
   // ---- 拖拽排序（Pointer Events，兼容桌面和移动端）----
@@ -1496,11 +1561,24 @@
   function attachDragEvents(){
     grid.querySelectorAll(".card").forEach(card=>{
       card.addEventListener("pointerdown", onPointerDown);
+      card.addEventListener("keydown", event => {
+        if(!event.altKey || !["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(event.key) || event.target !== card) return;
+        const cards = [...grid.querySelectorAll(".card")];
+        const index = cards.indexOf(card), step = /Left|Up/.test(event.key) ? -1 : 1;
+        const target = cards[index + step];
+        if(target){
+          event.preventDefault();
+          const key = card.dataset.key;
+          reorderItems(key, target.dataset.key);
+          [...grid.querySelectorAll(".card")].find(node => node.dataset.key === key)?.focus();
+        }
+      });
     });
   }
 
   function onPointerDown(e){
-    if(e.target.closest("button, a, .card-confirm")) return;
+    if(e.button !== 0 || e.target.closest("button, a, input, textarea, select, .card-confirm")) return;
+    if(dragState) return;
     const card = e.currentTarget;
     const rect = card.getBoundingClientRect();
 
@@ -1628,6 +1706,7 @@
   function onPointerUp(e){
     if(!dragState) return;
     if(e.pointerId !== dragState.pointerId) return;
+    if(e.type === "pointercancel") dragState.targetKey = null;
     cleanupDrag();
   }
 
@@ -1671,13 +1750,21 @@
   }
 
   function reorderItems(fromKey, toKey){
-    const visible = getVisibleItems();
-    const fromIdx = visible.findIndex(it => itemKey(it) === fromKey);
-    const toIdx = visible.findIndex(it => itemKey(it) === toKey);
-    if(fromIdx === -1 || toIdx === -1) return;
-    const moved = visible.splice(fromIdx, 1)[0];
-    visible.splice(toIdx, 0, moved);
-    customOrder = visible.map(it => itemKey(it));
+    const visible = getVisibleItems().map(itemKey);
+    const fromIndex = visible.indexOf(fromKey), toIndex = visible.indexOf(toKey);
+    if(fromIndex < 0 || toIndex < 0 || fromIndex === toIndex) return;
+    visible.splice(fromIndex, 1);
+    visible.splice(toIndex, 0, fromKey);
+    // Only reorder visible slots. Hidden cards keep their positions.
+    const fullOrder = [...new Set(customOrder.filter(key => selectedSet.has(key)).concat([...selectedSet]))];
+    const visibleSet = new Set(visible);
+    let index = 0;
+    customOrder = fullOrder.map(key => visibleSet.has(key) ? visible[index++] : key);
+    // A dragged card adopts the target group, so pinning cannot undo a drop.
+    if(pinnedSet.has(toKey)) pinnedSet.add(fromKey); else pinnedSet.delete(fromKey);
+    pinnedList = customOrder.filter(key => pinnedSet.has(key));
+    sortSel.value = "manual";
+    localStorage.setItem(ORDER_KEY + ":sort", JSON.stringify("manual"));
     savePinnedOrder();
     applyFilter();
     toastShow("排序已保存", "ok");
@@ -1717,6 +1804,7 @@
 
   // ---- 卡片库：展示 Git 仓库扫描到的全部网页，自主选择加入 ----
   function renderLibrary(){
+    renderRepoSources();
     if(!allItems.length){
       libBody.innerHTML = `<div class="empty">卡片库为空，请点击工具栏「同步」按钮拉取 Git 仓库内容</div>`;
       return;
@@ -1725,7 +1813,7 @@
     let list = allItems;
     if(q){
       list = allItems.filter(it=>{
-        const meta = metaMap[it.url] || {};
+        const meta = itemMeta(it);
         const hay = [it.repo.name, it.repo.description, it.fileName, it.title, it.url, meta.title, meta.desc, meta.h1, customNames[itemKey(it)]]
           .filter(Boolean).join(" ").toLowerCase();
         return hay.includes(q);
@@ -1734,7 +1822,7 @@
     // 按仓库分组
     const groups = {};
     list.forEach(it=>{
-      const gn = it.isSite ? "__sites__" : it.repo.name;
+      const gn = it.isSite ? "__sites__" : (it.repo.full_name || it.repo.name);
       (groups[gn] = groups[gn] || []).push(it);
     });
     let h = "";
@@ -1772,8 +1860,8 @@
       </div>`;
       groups[rn].forEach(it=>{
         const key = itemKey(it);
-        const meta = metaMap[it.url] || {};
-        const title = meta.h1 || meta.desc || meta.title || it.repo.description || fileNameLabel(it.fileName);
+        const meta = itemMeta(it);
+        const title = meta.h1 || meta.title || it.title || it.repo.description || fileNameLabel(it.fileName);
         const sel = selectedSet.has(key);
         h += `<div class="lib-item ${sel?'on':''}">
           <div class="info">
@@ -1820,11 +1908,11 @@
     const sort = sortSel.value;
     let list = allItems.filter(it => selectedSet.has(itemKey(it)));
     if(currentCategory !== "all"){
-      list = list.filter(it => categorize(it).key === currentCategory);
+      list = list.filter(it => categorize(it, itemMeta(it)).key === currentCategory);
     }
     if(q){
       list = list.filter(it=>{
-        const meta = metaMap[it.url] || {};
+        const meta = itemMeta(it);
         const hay = [it.repo.name, it.repo.description, it.fileName, it.title, it.url, meta.title, meta.desc, meta.h1, customNames[itemKey(it)]]
           .filter(Boolean).join(" ").toLowerCase();
         return hay.includes(q);
@@ -1840,6 +1928,9 @@
       if(aPinned && bPinned){
         return pinnedList.indexOf(aKey) - pinnedList.indexOf(bKey);
       }
+      if(sort === "name") return (customNames[aKey] || a.title || a.repo.name).localeCompare(customNames[bKey] || b.title || b.repo.name, "zh-CN");
+      if(sort === "created") return new Date(b.createdAt) - new Date(a.createdAt);
+      if(sort === "updated") return new Date(b.updatedAt) - new Date(a.updatedAt);
       const aOrder = customOrder.indexOf(aKey);
       const bOrder = customOrder.indexOf(bKey);
       if(aOrder !== -1 && bOrder !== -1) return aOrder - bOrder;
@@ -1853,18 +1944,12 @@
   }
 
   // ---- 缓存 ----
-  function saveCache(items){
-    try{ localStorage.setItem(CACHE_KEY, JSON.stringify({t:Date.now(), items, meta:metaMap})); }catch(e){}
+  function saveCache(items, isSync = true){
+    const old = loadAnyCache();
+    try{ localStorage.setItem(CACHE_KEY, JSON.stringify({t:isSync ? Date.now() : old?.t || 0, items, meta:metaMap})); }catch(e){}
   }
-  function loadCache(){
-    try{
-      const raw = localStorage.getItem(CACHE_KEY);
-      if(!raw) return null;
-      const obj = JSON.parse(raw);
-      if(Date.now() - obj.t > CACHE_TTL) return null;
-      return obj;
-    }catch(e){ return null; }
-  }
+
+
   function loadAnyCache(){
     try{
       const raw = localStorage.getItem(CACHE_KEY);
@@ -1875,20 +1960,24 @@
 
   // ---- 主流程 ----
   // 手动模式：仅当用户点击「同步」(force=true) 时才联网刷新；
-  // 平时打开页面只用本地缓存渲染，绝不自动请求，卡片选择不会被意外改动
+  // 平时打开只从本机恢复卡片；初始化仍会读取云端访问密码和新设备偏好。
   async function load(force){
+    if(syncBusy) return;
+    setSyncBusy(true);
     refreshBtn.style.opacity = .6; refreshBtn.style.pointerEvents = "none";
     try{
       const cache = loadAnyCache();
       if(!force){
-        if(cache && cache.items && cache.items.length){
+        if((cache && cache.items && cache.items.length) || Object.keys(boardSnapshots).length || customSites.length){
           if(!cloudPrefsLoaded){
             renderSkeleton(4);
             await loadCloudPrefsAsync();
           }
-          allItems = cache.items;
-          metaMap = cache.meta || {};
+          allItems = mergeBoard(cache?.items || []);
+          metaMap = cache?.meta || {};
           ensureSites();
+          captureBoard();
+          showLastSync();
           renderChips(allItems);
           updateAddBadge();
           applyFilter();
@@ -1900,14 +1989,15 @@
         }
         return;
       }
+      captureBoard();
       // force=true：用户主动点「同步」
       if(cache && cache.items && cache.items.length){
         // 先用缓存渲染，避免同步过程中白屏
         if(!cloudPrefsLoaded){
           await loadCloudPrefsAsync();
         }
-        allItems = cache.items;
-        metaMap = cache.meta || {};
+        allItems = mergeBoard(cache?.items || []);
+        metaMap = cache?.meta || {};
         ensureSites();
         renderChips(allItems);
         updateAddBadge();
@@ -1918,6 +2008,7 @@
       await refresh(true);
     }finally{
       refreshBtn.style.opacity = ""; refreshBtn.style.pointerEvents = "";
+      setSyncBusy(false);
     }
   }
 
@@ -1925,38 +2016,50 @@
     try{
       const repos = await fetchRepos();
       if(usedReposCache && announce) toastShow("API 限流，仓库列表来自缓存快照", "err");
-      const pageRepos = filterRepos(repos);
-      const items = await buildItems(pageRepos);
+      const sourceMap = new Map(filterRepos(repos).map(repo => [(repo.full_name || user + "/" + repo.name).toLowerCase(), repo]));
+      for(const source of customRepos){
+        let repo = source;
+        try{
+          const response = await fetchWithTimeout("https://api.github.com/repos/" + source.full_name, {headers:apiHeaders()}, 8000);
+          if(response.ok) repo = await response.json();
+        }catch(e){}
+        sourceMap.set(source.full_name.toLowerCase(), repo);
+      }
+      const items = await buildItems([...sourceMap.values()]);
       // 合并内置快照候选：扫描失败/限流的仓库由快照补全，标题也直接复用
       await mergeSnapshot(items);
 
-      // 先加载云端偏好数据（卡片选择 + 置顶 + 排序），确保过滤时使用最新选择列表
-      await loadCloudPrefsAsync(true);
+      // Repository sync must not import cloud board preferences.
 
       // 抓取每个网页的标题（卡片库展示需要，全部抓取）
-      const metas = await Promise.allSettled(
-        items.map(it => fetchPageMeta(it.url).then(m => [it.url, m]))
-      );
-      metas.forEach(m=>{
-        if(m.status === "fulfilled" && m.value && m.value[1]){ metaMap[m.value[0]] = m.value[1]; }
-      });
+      let metaCursor = 0;
+      await Promise.all(Array.from({length:Math.min(6, items.length)}, async () => {
+        while(metaCursor < items.length){
+          const item = items[metaCursor++];
+          if(item.sourceOnly) continue;
+          const meta = await fetchPageMeta(item.url);
+          if(meta) metaMap[item.url] = meta;
+        }
+      }));
 
-      const filtered = filterSubpages(items);
-      allItems = filtered;
+      const successful = new Set(items.map(item => item.repo.full_name || user + "/" + item.repo.name));
+      const retained = allItems.filter(item => !item.isSite && !successful.has(item.repo.full_name || user + "/" + item.repo.name));
+      allItems = mergeBoard([...new Map(retained.concat(items).map(item => [itemKey(item), item])).values()]);
       ensureSites();
-
-      saveCache(filtered);
+      captureBoard();
+      saveCache(allItems);
+      showLastSync();
       renderChips(allItems);
       updateAddBadge();
       applyFilter();
       if(libModal.classList.contains("show")) renderLibrary();
       const selCount = allItems.filter(it => selectedSet.has(itemKey(it))).length;
-      if(announce) toastShow(`已同步 ${allItems.length} 个网页，已选 ${selCount} 个`, "ok");
+      if(announce) toastShow(`已更新待选库 ${allItems.length} 个网页，保留 ${selCount} 张已添加卡片` + (scanWarnings.length || usedReposCache ? "；部分来源使用上次数据，请稍后重试" : ""), scanWarnings.length || usedReposCache ? "err" : "ok");
     }catch(e){
       const cache = loadAnyCache();
       if(cache){
-        allItems = cache.items;
-        metaMap = cache.meta || {};
+        allItems = mergeBoard(cache?.items || []);
+        metaMap = cache?.meta || {};
         ensureSites();
         renderChips(allItems);
         updateAddBadge();
@@ -1975,6 +2078,7 @@
       }
     }finally{
       refreshBtn.style.opacity = ""; refreshBtn.style.pointerEvents = "";
+      setSyncBusy(false);
     }
   }
 
@@ -1984,7 +2088,8 @@
     clearTimeout(searchTimer);
     searchTimer = setTimeout(applyFilter, 160);
   });
-  sortSel.addEventListener("change", applyFilter);
+  sortSel.value = readStored(ORDER_KEY + ":sort", "manual");
+  sortSel.addEventListener("change", () => { localStorage.setItem(ORDER_KEY + ":sort", JSON.stringify(sortSel.value)); applyFilter(); });
   refreshBtn.addEventListener("click", ()=> load(true));
 
   addBtn.addEventListener("click", ()=>{
@@ -2011,12 +2116,18 @@
   libClearBtn.addEventListener("click", ()=>{
     if(!selectedSet.size){ toastShow("当前没有已选择的卡片", "err"); return; }
     selectedSet.clear();
+    pinnedList = [];
+    pinnedSet.clear();
+    customOrder = [];
     saveSelected(true);
+    savePinnedOrder();
     renderLibrary();
     renderChips(allItems);
     applyFilter();
     toastShow("已清空选择", "ok");
   });
+  document.querySelector("#repoAddBtn").addEventListener("click", addRepository);
+  document.querySelector("#repoUrl").addEventListener("keydown", e => { if(e.key === "Enter") addRepository(); });
   siteAddBtn.addEventListener("click", addCustomSite);
   siteUrlInput.addEventListener("keydown", e=>{ if(e.key === "Enter") addCustomSite(); });
   siteTitleInput.addEventListener("keydown", e=>{ if(e.key === "Enter") addCustomSite(); });
@@ -2157,3 +2268,4 @@
 </script>
 </body>
 </html>
+
