@@ -138,7 +138,7 @@
   }
   .card:hover{transform:translateY(-3px);box-shadow:var(--shadow-md);border-color:transparent}
   .card.pinned:hover{border-color:var(--amber)}
-  .card:hover .card-del,.card:hover .card-pin,.card:hover .card-edit{opacity:1;pointer-events:auto}
+  .card:hover .card-del,.card:hover .card-pin,.card:hover .card-edit,.card:hover .card-fetch{opacity:1;pointer-events:auto}
   .card-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
   .badge{
     display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600;
@@ -153,7 +153,7 @@
   .card-actions{
     position:absolute;top:10px;right:10px;display:flex;gap:4px;z-index:3;
   }
-  .card-pin,.card-del,.card-edit{
+  .card-pin,.card-del,.card-edit,.card-fetch{
     width:24px;height:24px;border-radius:6px;
     display:flex;align-items:center;justify-content:center;
     background:var(--surface-2);border:1px solid var(--border);color:var(--muted-2);
@@ -162,8 +162,9 @@
   .card-pin:hover{background:var(--amber);border-color:var(--amber);color:#fff}
   .card-pin.pinned{background:var(--amber);border-color:var(--amber);color:#fff;opacity:1}
   .card-edit:hover{background:var(--accent);border-color:var(--accent);color:#fff}
+  .card-fetch:hover{background:var(--sky);border-color:var(--sky);color:#fff}
   .card-del:hover{background:var(--rose);border-color:var(--rose);color:#fff}
-  .card-title{font-size:16px;font-weight:700;line-height:1.35;letter-spacing:-.2px;padding-right:56px}
+  .card-title{font-size:16px;font-weight:700;line-height:1.35;letter-spacing:-.2px;padding-right:84px}
   .card-title a:hover{color:var(--accent)}
   .card-edit-input{
     width:100%;font-size:16px;font-weight:700;line-height:1.35;
@@ -326,7 +327,7 @@
   .card.dragging{transform:none;animation:none}
   .repo-source{display:inline-flex;align-items:center;gap:6px;margin:3px 10px 3px 0}
   .repo-source button{color:var(--rose);padding:2px 5px}
-  @media(pointer:coarse){.card-edit,.card-pin,.card-del{opacity:1}.card{touch-action:pan-y}}
+  @media(pointer:coarse){.card-edit,.card-pin,.card-del,.card-fetch{opacity:1}.card{touch-action:pan-y}}
 </style>
 </head>
 <body>
@@ -372,7 +373,7 @@
 </div>
 
 <main class="main">
-  <div class="board-hint"><span>拖动卡片调整顺序 · 手机长按后拖动 · 键盘 Alt + 方向键移动</span><span id="lastSync" role="status"></span></div>
+  <div class="board-hint"><span>拖动卡片调整顺序 · 手机长按后拖动 · 键盘 Alt + 方向键移动 · 卡片右上角 T 抓取标题</span><span id="lastSync" role="status"></span></div>
   <div class="grid" id="grid"></div>
 </main>
 
@@ -1111,7 +1112,7 @@
     persistBoard();
   }
   function mergeBoard(catalog){
-    const merged = new Map(catalog.map(item => [itemKey(item), repairLegacyLink(item)]));
+    const merged = new Map(catalog.map(repairLegacyLink).filter(item => selectedSet.has(itemKey(item)) || item.isSite || !isSourceFile(item)).map(item => [itemKey(item), item]));
     for(const [key, snap] of Object.entries(boardSnapshots)){
       if(selectedSet.has(key) && snap && snap.item){
         snap.item = repairLegacyLink(snap.item);
@@ -1141,21 +1142,91 @@
     if(label) label.textContent = cache?.t ? "上次手动同步：" + new Date(cache.t).toLocaleString("zh-CN") : "尚未手动同步";
   }
 
-  // ---- 抓取页面标题 ----
-  async function fetchPageMeta(url){
+  function isSourceUrl(url){
     try{
-      const ctrl = new AbortController();
-      const t = setTimeout(()=>ctrl.abort(), 6000);
-      const res = await fetch(url, {signal:ctrl.signal});
-      clearTimeout(t);
-      if(!res.ok) return null;
-      const html = await res.text();
-      const doc = new DOMParser().parseFromString(html, "text/html");
-      const title = (doc.querySelector("title")?.textContent||"").trim();
-      const desc = (doc.querySelector('meta[name="description"]')?.getAttribute("content")||"").trim();
-      const h1 = (doc.querySelector("h1")?.textContent||"").trim();
-      return {title, desc, h1};
+      const address = new URL(url);
+      return address.hostname === "raw.githubusercontent.com" || address.hostname === "api.github.com"
+        || (address.hostname === "github.com" && /\/(blob|raw|tree)\//.test(address.pathname));
+    }catch(e){ return true; }
+  }
+  function isSourceFile(item){ return item.sourceOnly || isSourceUrl(item.url); }
+
+  // Read only a bounded page prefix for metadata. Never fetch repository HTML
+  // contents, execute scripts, or save page markup in the catalog / board.
+  async function fetchPageMeta(url){
+    if(isSourceUrl(url)) return null;
+    const ctrl = new AbortController();
+    const timer = setTimeout(()=>ctrl.abort(), 8000);
+    let reader;
+    try{
+      const response = await fetch(url, {signal:ctrl.signal, cache:"no-cache"});
+      if(!response.ok || isSourceUrl(response.url || url) || !/text\/html|application\/xhtml\+xml/i.test(response.headers.get("content-type") || "")) return null;
+      const limit = 131072;
+      let prefix = "", size = 0, decoder;
+      reader = response.body?.getReader();
+      if(!reader) return null;
+      while(size < limit){
+        const {value, done} = await reader.read();
+        if(done) break;
+        const chunk = value.subarray(0, limit - size);
+        size += chunk.length;
+        if(!decoder){
+          const sniff = new TextDecoder("latin1").decode(chunk.subarray(0, 4096));
+          const charset = (response.headers.get("content-type") || "").match(/charset\s*=\s*["']?([\w-]+)/i)?.[1]
+            || sniff.match(/<meta[^>]+charset\s*=\s*["']?([\w-]+)/i)?.[1] || "utf-8";
+          try{ decoder = new TextDecoder(charset); }catch(e){ decoder = new TextDecoder(); }
+        }
+        prefix += decoder.decode(chunk, {stream:true});
+        if((/<\/head\s*>/i.test(prefix) && parsePageMeta(prefix).title) || /<\/h1\s*>/i.test(prefix)) break;
+      }
+      if(decoder) prefix += decoder.decode();
+      return parsePageMeta(prefix);
     }catch(e){ return null; }
+    finally{
+      clearTimeout(timer);
+      if(reader) try{ await reader.cancel(); }catch(e){}
+      ctrl.abort();
+    }
+  }
+  function parsePageMeta(prefix){
+    const markup = prefix.replace(/<(script|style)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)/gi, "");
+    const doc = new DOMParser().parseFromString(markup, "text/html");
+    const clean = value => (value || "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 160);
+    const titles = [doc.querySelector("title")?.textContent,
+      doc.querySelector('meta[property="og:title" i],meta[name="og:title" i]')?.getAttribute("content"),
+      doc.querySelector('meta[name="twitter:title" i],meta[property="twitter:title" i]')?.getAttribute("content"),
+      doc.querySelector('meta[name="application-name" i]')?.getAttribute("content"),
+      doc.querySelector("h1")?.textContent].map(clean);
+    const title = titles.find(value => value && !/^(?:loading[. …]*|加载中[.。…]*|untitled|无标题)$/i.test(value)) || "";
+    return {title};
+  }
+  const titleFetches = new Set();
+  async function fetchCardTitle(key){
+    if(titleFetches.has(key)) return;
+    const item = allItems.find(item => itemKey(item) === key);
+    if(!item || isSourceFile(item)){ toastShow("此卡片是源文件，无法抓取网页标题", "err"); return; }
+    titleFetches.add(key);
+    const button = [...grid.querySelectorAll("[data-fetch-title]")].find(node => node.dataset.fetchTitle === key);
+    if(button){ button.disabled = true; button.setAttribute("aria-busy", "true"); }
+    try{
+      const meta = await fetchPageMeta(item.url);
+      if(!meta?.title){ toastShow("未能读取标题，原名称已保留；可手动重命名", "err"); return; }
+      if(!selectedSet.has(key) || !boardSnapshots[key]) return;
+      metaMap[item.url] = Object.assign({}, metaMap[item.url], meta);
+      const snap = boardSnapshots[key];
+      snap.meta = Object.assign({}, snap.meta, {title:meta.title, h1:""});
+      persistBoard();
+      saveCache(allItems, false);
+      saveCloudPrefs(false);
+      renderChips(allItems); applyFilter();
+      if(libModal.classList.contains("show")) renderLibrary();
+      toastShow(customNames[key] ? "已抓取标题，保留你的自定义名称" : "网页标题已更新", "ok");
+    }finally{
+      titleFetches.delete(key);
+      for(const node of grid.querySelectorAll("[data-fetch-title]")){
+        if(node.dataset.fetchTitle === key){ node.disabled = false; node.removeAttribute("aria-busy"); }
+      }
+    }
   }
 
   // ---- 带超时的 fetch 封装 ----
@@ -1212,42 +1283,6 @@
     return null;
   }
 
-  async function publishedHtml(url){
-    try{
-      // Never send GitHub authorization headers to a webpage or custom domain.
-      const response = await fetchWithTimeout(url, {}, 8000);
-      if(!response.ok || !/text\/html|application\/xhtml\+xml/i.test(response.headers.get("content-type") || "")) return null;
-      return await response.text();
-    }catch(e){ return null; }
-  }
-  function sameHtml(a, b){
-    return a !== null && b !== null && a.replace(/\r\n/g, "\n").trim() === b.replace(/\r\n/g, "\n").trim();
-  }
-  // Pages settings are often unavailable without repository administration access.
-  // In that case identify /docs by matching the deployed homepage to its source.
-  async function detectSourcePath(fullName, branch, tree, base){
-    const deployed = await publishedHtml(base);
-    if(deployed === null) return null;
-    for(const path of ["index.html", "index.htm", "docs/index.html", "docs/index.htm"]){
-      if(!tree.some(file => file.type === "blob" && file.path === path)) continue;
-      // Contents API remains reachable on networks where raw.githubusercontent.com fails.
-      try{
-        const response = await fetchWithTimeout("https://api.github.com/repos/" + fullName + "/contents/" + path + "?ref=" + encodeURIComponent(branch), {headers:apiHeaders()}, 8000);
-        if(response.ok){
-          const data = await response.json();
-          if(data.encoding === "base64" && data.content){
-            const bytes = Uint8Array.from(atob(data.content.replace(/\s/g, "")), char => char.charCodeAt(0));
-            if(sameHtml(deployed, new TextDecoder().decode(bytes))) return path.startsWith("docs/") ? "docs" : "";
-          }
-        }
-      }catch(e){}
-      try{
-        const response = await fetchWithTimeout("https://raw.githubusercontent.com/" + fullName + "/" + encodeURIComponent(branch) + "/" + path, {}, 8000);
-        if(response.ok && sameHtml(deployed, await response.text())) return path.startsWith("docs/") ? "docs" : "";
-      }catch(e){}
-    }
-    return null;
-  }
   // Scan the published branch recursively, including nested HTML pages.
   async function scanRepository(repo){
     const owner = repo.owner?.login || repo.full_name?.split("/")[0] || user;
@@ -1265,7 +1300,12 @@
     if(tree.truncated) throw new Error(fullName + " 文件列表过大，扫描不完整，请添加具体网页地址");
     const base = (pages?.html_url || (owner.toLowerCase() === user.toLowerCase() ? pageUrl(repo.name, "index.html")
       : "https://" + owner + ".github.io/" + (repo.name.toLowerCase() === (owner + ".github.io").toLowerCase() ? "" : encodeURIComponent(repo.name) + "/"))).replace(/\/?$/, "/");
-    if(sourcePath === null && repo.has_pages) sourcePath = await detectSourcePath(fullName, branch, tree.tree || [], base);
+    if(!pages && !repo.has_pages) return [];
+    if(sourcePath === null){
+      const paths = (tree.tree || []).filter(file => file.type === "blob").map(file => file.path);
+      // Use directory names only; do not download repository file contents.
+      sourcePath = paths.some(path => /^docs\/index\.html?$/i.test(path)) && !paths.some(path => /^index\.html?$/i.test(path)) ? "docs" : "";
+    }
     const files = (tree.tree || []).filter(f => f.type === "blob" && /\.html?$/i.test(f.path)
       && !/(^|\/)(node_modules|vendor|\.git|\.github)(\/|$)/i.test(f.path)
       && (!sourcePath || f.path.startsWith(sourcePath + "/")));
@@ -1277,12 +1317,13 @@
       const path = sourcePath ? file.path.slice(sourcePath.length + 1) : file.path;
       const encodedPath = path.split("/").map(encodeURIComponent).join("/");
       const webpage = base + encodedPath.replace(/(^|\/)index\.html?$/i, "$1");
-      const published = !!(pages || repo.has_pages) && await publishedHtml(webpage) !== null;
+      const meta = await fetchPageMeta(webpage);
+      if(meta === null) continue;
+      metaMap[webpage] = Object.assign({}, metaMap[webpage], meta);
       result.push({repo:Object.assign({}, repo, {owner:{login:owner},full_name:fullName,html_url:"https://github.com/" + fullName}),
-        fileName:file.path, url:published ? webpage
-          : "https://github.com/" + fullName + "/blob/" + encodeURIComponent(branch) + "/" + file.path.split("/").map(encodeURIComponent).join("/"),
-        title:file.path.replace(/\.html?$/i, ""),desc:repo.description || "",
-        updatedAt:repo.updated_at,createdAt:repo.created_at,sourceOnly:!published});
+        fileName:file.path, url:webpage,
+        title:meta.title || repo.description || file.path.replace(/\.html?$/i, ""),desc:repo.description || "",
+        updatedAt:repo.updated_at,createdAt:repo.created_at,sourceOnly:false});
       }
     }));
     return result.sort((a,b) => a.fileName.localeCompare(b.fileName));
@@ -1322,7 +1363,7 @@
       if(!response.ok) throw new Error(response.status === 404 ? "仓库不存在或无权访问，请检查地址" : "读取失败（" + response.status + "），请稍后重试");
       const repo = await response.json();
       const items = await scanRepository(repo);
-      if(!items.length) throw new Error("未发现 HTML 网页，请检查仓库及 Pages 发布目录");
+      if(!items.length) throw new Error("未发现可访问的已发布网页；不会导入仓库源代码，请确认 Pages 已启用，或手动添加实际网页地址");
       captureBoard();
       const merged = new Map(allItems.map(item => [itemKey(item), item]));
       items.forEach(item => merged.set(itemKey(item), item));
@@ -1338,7 +1379,7 @@
       updateAddBadge();
       applyFilter();
       input.value = "";
-      status.textContent = "已读取 " + items.length + " 个网页，请在下方点击「添加」。" + (items.some(item => item.sourceOnly) ? "未确认发布的文件已标记为源文件，点击将打开 GitHub 文件。" : "");
+      status.textContent = "已读取 " + items.length + " 个网页及标题，请在下方点击「添加」。未发布的源文件已排除。";
       toastShow("仓库内容已加入待选库，现有卡片保持不变", "ok");
     }catch(e){ status.textContent = e.message; toastShow(e.message, "err"); }
     finally{ setSyncBusy(false); }
@@ -1372,8 +1413,9 @@
         const it = {
           repo: raw.repo, fileName: raw.fileName, url: raw.url,
           title: raw.title || raw.repo.name, desc: raw.desc || "",
-          updatedAt: raw.updatedAt, createdAt: raw.createdAt
+          updatedAt: raw.updatedAt, createdAt: raw.createdAt, sourceOnly:raw.sourceOnly
         };
+        if(isSourceFile(it)) return;
         if(!have.has(itemKey(it))){
           items.push(it); have.add(itemKey(it));
         }
@@ -1490,6 +1532,9 @@
       const isIndex = it.fileName === "index.html" || it.fileName === "index.htm";
       return `<article tabindex="0" aria-label="${escapeHtml(shortTitle)}，Alt 加方向键移动" class="card ${isPinned?'pinned':''} card-enter" style="animation-delay:${delay}ms" data-key="${escapeHtml(key)}">
         <div class="card-actions">
+          ${isSourceFile(it) ? "" : `<button class="card-fetch" data-fetch-title="${escapeHtml(key)}" title="抓取网页标题" aria-label="抓取网页标题" ${titleFetches.has(key) ? 'disabled aria-busy="true"' : ''}>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7V4h16v3M12 4v16M8 20h8"/></svg>
+          </button>`}
           <button class="card-pin ${isPinned?'pinned':''}" data-pin="${escapeHtml(key)}" title="${isPinned?'取消置顶':'置顶'}">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="${isPinned?'currentColor':'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2 7h7l-5.5 4 2 7-5.5-4-5.5 4 2-7L3 9h7z"/></svg>
           </button>
@@ -1531,6 +1576,10 @@
         </div>
       </article>`;
     }).join("");
+
+    grid.querySelectorAll("[data-fetch-title]").forEach(button => button.addEventListener("click", event => {
+      event.stopPropagation(); fetchCardTitle(button.dataset.fetchTitle);
+    }));
 
     grid.querySelectorAll("[data-pin]").forEach(btn=>{
       btn.addEventListener("click", e=>{
@@ -2093,17 +2142,6 @@
       await mergeSnapshot(items);
 
       // Repository sync must not import cloud board preferences.
-
-      // 抓取每个网页的标题（卡片库展示需要，全部抓取）
-      let metaCursor = 0;
-      await Promise.all(Array.from({length:Math.min(6, items.length)}, async () => {
-        while(metaCursor < items.length){
-          const item = items[metaCursor++];
-          if(item.sourceOnly) continue;
-          const meta = await fetchPageMeta(item.url);
-          if(meta) metaMap[item.url] = meta;
-        }
-      }));
 
       const successful = new Set(items.map(item => item.repo.full_name || user + "/" + item.repo.name));
       const retained = allItems.filter(item => !item.isSite && !successful.has(item.repo.full_name || user + "/" + item.repo.name));
