@@ -1230,6 +1230,17 @@
     if(deployed === null) return null;
     for(const path of ["index.html", "index.htm", "docs/index.html", "docs/index.htm"]){
       if(!tree.some(file => file.type === "blob" && file.path === path)) continue;
+      // Contents API remains reachable on networks where raw.githubusercontent.com fails.
+      try{
+        const response = await fetchWithTimeout("https://api.github.com/repos/" + fullName + "/contents/" + path + "?ref=" + encodeURIComponent(branch), {headers:apiHeaders()}, 8000);
+        if(response.ok){
+          const data = await response.json();
+          if(data.encoding === "base64" && data.content){
+            const bytes = Uint8Array.from(atob(data.content.replace(/\s/g, "")), char => char.charCodeAt(0));
+            if(sameHtml(deployed, new TextDecoder().decode(bytes))) return path.startsWith("docs/") ? "docs" : "";
+          }
+        }
+      }catch(e){}
       try{
         const response = await fetchWithTimeout("https://raw.githubusercontent.com/" + fullName + "/" + encodeURIComponent(branch) + "/" + path, {}, 8000);
         if(response.ok && sameHtml(deployed, await response.text())) return path.startsWith("docs/") ? "docs" : "";
