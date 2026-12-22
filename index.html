@@ -336,7 +336,7 @@
   <div class="header-inner">
     <div>
       <h1>网页集合</h1>
-      <div class="sub">同步 <code id="userTag">xie1106</code> 的 Git 仓库内容 · 自主选择要展示的卡片</div>
+      <div class="sub">同步 <code id="userTag">xie1106</code> 的 Git 仓库内容 · 手动同步 · 卡片保存在本机</div>
     </div>
   </div>
 </header>
@@ -363,7 +363,7 @@
         添加卡片
         <span class="badge-count" id="addCount" style="display:none">0</span>
       </button>
-      <button class="btn" id="tokenBtn" title="设置">
+      <button class="btn" id="settingsBtn" title="设置">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
       </button>
     </div>
@@ -373,7 +373,7 @@
 </div>
 
 <main class="main">
-  <div class="board-hint"><span>拖动卡片调整顺序 · 手机长按后拖动 · 键盘 Alt + 方向键移动 · 卡片右上角 T 抓取标题</span><span id="lastSync" role="status"></span></div>
+  <div class="board-hint"><span>拖动卡片调整顺序 · 手机长按后拖动 · 键盘 Alt + 方向键移动 · 卡片右上角 T 抓取标题 · 收藏和卡片自动保存到本机</span><span id="lastSync" role="status"></span></div>
   <div class="grid" id="grid"></div>
 </main>
 
@@ -414,34 +414,18 @@
   </div>
 </div>
 
-<div class="modal-mask" id="tokenModal">
+<div class="modal-mask" id="settingsModal" role="dialog" aria-modal="true" aria-label="密码设置">
   <div class="modal" style="max-width:420px">
     <div class="modal-head">
       <h3>设置</h3>
-      <button class="modal-close" id="tokenCloseBtn">
+      <button class="modal-close" id="settingsCloseBtn">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
       </button>
     </div>
     <div class="modal-body" style="padding:20px">
-      <p style="font-size:12px;color:var(--muted);line-height:1.7;margin-bottom:10px">
-        <b style="color:var(--text)">跨设备同步</b>：在本机配置一次同步令牌，之后本机所选卡片、添加的网站会自动上传到云端，
-        新设备首次打开时会载入云端卡片。已有本机卡片会优先保留；「手动同步」仅更新仓库内容。<br>
-        令牌只保存在本机浏览器，不会写进网页。建议创建<b>仅限本仓库</b>、权限为 <code>Contents: Read and write</code> 的令牌。
-      </p>
-      <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
-        <input id="tokenInput" type="password" placeholder="粘贴令牌（ghp_ / github_pat_ …）" style="flex:1;padding:9px 12px;border:1px solid var(--border);border-radius:9px;font-family:'SFMono-Regular',Consolas,monospace;font-size:13px" autocomplete="off">
-      </div>
-      <div style="display:flex;gap:8px;justify-content:flex-end;margin-bottom:6px">
-        <button class="btn" id="tokenClearBtn" style="border:1px solid var(--border)">清除令牌</button>
-        <button class="btn btn-primary" id="tokenSaveBtn" style="background:var(--accent);color:#fff;border:none">保存并上传</button>
-      </div>
-      <div id="syncState" style="font-size:11px;color:var(--muted);text-align:right;margin-bottom:4px"></div>
-      <p style="font-size:12px;color:var(--muted);line-height:1.7;margin-bottom:14px">
-        <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener" style="color:var(--accent)">创建令牌</a>
-      </p>
-      <div style="border-top:1px solid var(--border);padding-top:18px">
+      <div>
         <p style="font-size:12px;color:var(--muted);line-height:1.7;margin-bottom:14px">
-          设置访问密码后，所有设备打开网页都需要输入密码。密码哈希存储在云端，跨设备生效。
+          设置访问密码。保留原有密码设置方式；卡片与收藏只保存在当前浏览器。
         </p>
         <input id="pwdInput" type="password" placeholder="设置新密码（留空清除）" style="width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:9px;font-size:13px;margin-bottom:10px" autocomplete="new-password">
         <div style="display:flex;gap:8px;justify-content:flex-end">
@@ -488,7 +472,7 @@
  *  3. 支持手动添加任意外部网站作为卡片（自定义网站）
  *  4. 主页面只展示已选择的卡片；删除卡片 = 取消选择
  *  5. 支持分类筛选 / 关键词搜索 / 置顶 / 拖拽排序 / 重命名
- *  6. 卡片选择、自定义网站、置顶、排序云端同步（_prefs.json），跨设备一致
+ *  6. 卡片选择、自定义网站、置顶和排序仅在本机保存，仓库列表仅手动同步
  * ============================================================ */
 (function(){
   "use strict";
@@ -501,17 +485,15 @@
   const PAGES_BASE = `https://${user}.github.io`;
   const CACHE_KEY = `reporthub:v6:${user}`;
   const SELECTED_KEY = `reporthub:selected:v1:${user}`; // 已选择的卡片（白名单）
-  const SEL_EDIT_TS_KEY = `reporthub:sel-edit-ts:${user}`; // 本机最后一次【手动】改动卡片选择的时刻（用于跨设备合并）
   const SITES_KEY = `reporthub:sites:v1:${user}`;        // 自定义网站列表
   const BOARD_KEY = `reporthub:board:v1:${user}`;
   const REPO_SOURCES_KEY = `reporthub:repos:v1:${user}`;
   const savedBoard = readStored(BOARD_KEY, null);
   const ORDER_KEY = `reporthub:order:v4:${user}`;
-  // 云端同步：置顶 & 排序数据存储在仓库 _prefs.json 中
+  // 仅兼容原有密码设置，不读取或写入云端卡片。
   const PREFS_FILE = "_prefs.json";
   const PREFS_API = `https://api.github.com/repos/${user}/${user}.github.io/contents/${PREFS_FILE}`;
   const PREFS_RAW = `https://raw.githubusercontent.com/${user}/${user}.github.io/main/${PREFS_FILE}`;
-  const PREFS_TS_KEY = `reporthub:prefs-ts:${user}`; // 本地偏好设置最后修改时间
   const NAMES_KEY = `reporthub:names:v1:${user}`; // 自定义卡片名称
 
   // ---- 内置兜底数据（部署时由仓库快照烘焙；api.github.com / raw / 同源全被墙时的最后兜底）----
@@ -541,15 +523,11 @@
   const siteUrlInput = $("#siteUrl");
   const siteTitleInput = $("#siteTitle");
   const siteAddBtn = $("#siteAddBtn");
-  const tokenBtn = $("#tokenBtn");
-  const tokenModal = $("#tokenModal");
-  const tokenCloseBtn = $("#tokenCloseBtn");
-  const tokenInput = $("#tokenInput");
-  const tokenSaveBtn = $("#tokenSaveBtn");
-  const tokenClearBtn = $("#tokenClearBtn");
-  const syncStateEl = $("#syncState");
-  const TOKEN_KEY = `reporthub:token`; // 兼容保留：历史上配置过的 Token 仍用于云端上传，界面已移除
-  const LOCAL_PWD_KEY = `reporthub:localpwdhash`; // 未配置云端上传时，密码哈希的本机存储
+  const settingsBtn = $("#settingsBtn");
+  const settingsModal = $("#settingsModal");
+  const settingsCloseBtn = $("#settingsCloseBtn");
+  const TOKEN_KEY = `reporthub:token`; // 兼容保留：已有令牌仅供仓库读取和用户主动修改密码使用，不同步卡片
+  const LOCAL_PWD_KEY = `reporthub:localpwdhash`; // 本机访问密码，兼容原有设置
   const AUTH_KEY = `reporthub:auth`; // sessionStorage key for auth state
   const authMask = $("#authMask");
   const authInput = $("#authInput");
@@ -577,30 +555,36 @@
     const buf = await crypto.subtle.digest("SHA-256", enc);
     return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,"0")).join("");
   }
-  function checkAuth(){
-    if(cloudPwdHash){
-      try{ if(sessionStorage.getItem(AUTH_KEY) === "1") { authMask.classList.remove("show"); return; } }catch(e){}
-      authMask.classList.add("show");
-      setTimeout(()=> authInput.focus(), 300);
-    }
-  }
-  // 生效密码哈希：本机设置过的优先（界面已无 Token 配置，未配置上传时密码保存在本机）
+  // 密码设置保留独立流程，绝不上传本机卡片或布局。
   function effectivePwdHash(cloudHash){
     try{
       const local = localStorage.getItem(LOCAL_PWD_KEY);
-      if(local) return local;
+      if(local !== null) return local || null;
     }catch(e){}
     return cloudHash || null;
   }
   async function setCloudPwd(pwd){
-    cloudPwdHash = pwd ? await hashPassword(pwd) : null;
-    try{
-      if(pwd) localStorage.setItem(LOCAL_PWD_KEY, cloudPwdHash);
-      else localStorage.removeItem(LOCAL_PWD_KEY);
-    }catch(e){}
-    const uploaded = !!getToken();
-    if(uploaded) saveCloudPrefs(true);
-    toastShow(pwd ? (uploaded ? "密码已设置，已同步到云端" : "密码已设置") : "密码已取消", "ok");
+    const nextHash = pwd ? await hashPassword(pwd) : "";
+    if(getToken()){
+      try{
+        const response = await fetchWithTimeout(PREFS_API + "?t=" + Date.now(), {headers:apiHeaders(),cache:"no-store"}, 8000);
+        if(!response.ok) throw new Error("读取密码配置失败");
+        const data = await response.json();
+        const prefs = JSON.parse(decodeURIComponent(escape(atob(data.content.replace(/\s/g,"")))));
+        prefs.pwdHash = nextHash;
+        const saved = await fetchWithTimeout(PREFS_API, {
+          method:"PUT", headers:Object.assign({}, apiHeaders(), {"Content-Type":"application/json"}),
+          body:JSON.stringify({message:"chore: update access password",sha:data.sha,
+            content:btoa(unescape(encodeURIComponent(JSON.stringify(prefs))))})
+        }, 15000);
+        if(!saved.ok) throw new Error("保存密码配置失败");
+      }catch(e){ toastShow("密码保存失败，请检查网络后重试", "err"); return false; }
+    }
+    try{ localStorage.setItem(LOCAL_PWD_KEY, nextHash); }
+    catch(e){ toastShow("密码保存失败，浏览器存储不可用", "err"); return false; }
+    cloudPwdHash = nextHash || null;
+    toastShow(pwd ? "密码已设置" : "密码已取消", "ok");
+    return true;
   }
 
   // 数据模型：allItems = [ { repo, fileName, url, title, desc, updatedAt, createdAt } ]
@@ -628,18 +612,11 @@
     }catch(e){ pinnedList = []; customOrder = []; }
     pinnedSet = new Set(pinnedList);
 
-    // 如果本地有置顶/排序数据但没有时间戳（首次升级），用当前时间初始化
-    // 防止云端旧数据覆盖本地已有设置
-    try{
-      if(!localStorage.getItem(PREFS_TS_KEY) && (pinnedList.length > 0 || customOrder.length > 0)){
-        localStorage.setItem(PREFS_TS_KEY, new Date().toISOString());
-      }
-    }catch(e){}
   }
   function savePinnedOrder(){
     persistBoard();
     try{ localStorage.setItem(ORDER_KEY, JSON.stringify({pinned:pinnedList, order:customOrder})); }catch(e){}
-    saveCloudPrefs();
+
   }
 
   // 自定义卡片名称
@@ -650,68 +627,10 @@
   function saveCustomNames(){
     persistBoard();
     try{ localStorage.setItem(NAMES_KEY, JSON.stringify(customNames)); }catch(e){}
-    saveCloudPrefs(true);
+
   }
   loadCustomNames();
   if(savedBoard && savedBoard.names) customNames = savedBoard.names;
-
-  // ---- 云端同步（卡片选择、自定义网站、置顶 & 排序 跨设备同步）----
-  let cloudSaveTimer = null;
-  let cloudSaveChain = Promise.resolve(); // 云端保存串行链，防止并发写冲突
-  let cloudPrefsLoaded = false;
-
-  // 将云端偏好数据合并到本地状态（卡片选择、自定义网站、置顶、排序、名称）
-  // 卡片选择与自定义网站：本机从未设置过 → 用云端初始化；
-  // 本机设置过 → 按「最后写入者优先」比较时间戳：云端比本机手动改动更晚则采用云端
-  // （这样电脑端新加的卡片能同步到手机端；本机刚改的内容也不会被旧云端数据覆盖）
-  // 返回是否有变化
-  function markSelEdit(){ try{ localStorage.setItem(SEL_EDIT_TS_KEY, new Date().toISOString()); }catch(e){} }
-
-
-  function applyCloudPrefs(cloud){
-    // Cloud preferences bootstrap a new browser only. A repository refresh never
-    // replaces an existing board or reintroduces removed cards / cancelled pins.
-    if(!cloud || savedBoard || localStorage.getItem(BOARD_KEY)) return false;
-    const hasLocalSelection = localStorage.getItem(SELECTED_KEY) !== null;
-    if(!hasLocalSelection && Array.isArray(cloud.selected)){
-      selectedSet = new Set(cloud.selected);
-      localStorage.setItem(SELECTED_KEY, JSON.stringify([...selectedSet]));
-    }
-    if(localStorage.getItem(SITES_KEY) === null && Array.isArray(cloud.sites)){
-      customSites = cloud.sites.filter(s => s && /^https?:\/\//i.test(s.url));
-      localStorage.setItem(SITES_KEY, JSON.stringify(customSites));
-    }
-    if(localStorage.getItem(ORDER_KEY) === null){
-      pinnedList = (cloud.pinned || []).filter(k => selectedSet.has(k));
-      pinnedSet = new Set(pinnedList);
-      customOrder = Array.isArray(cloud.order) ? cloud.order.slice() : [];
-      localStorage.setItem(ORDER_KEY, JSON.stringify({pinned:pinnedList,order:customOrder}));
-    }
-    if(localStorage.getItem(NAMES_KEY) === null && cloud.names){
-      customNames = cloud.names;
-      localStorage.setItem(NAMES_KEY, JSON.stringify(customNames));
-    }
-    if(!hasLocalSelection && cloud.cards && typeof cloud.cards === "object") boardSnapshots = cloud.cards;
-    if(localStorage.getItem(REPO_SOURCES_KEY) === null && Array.isArray(cloud.repos)){
-      customRepos = cloud.repos.filter(r => r && /^[a-z0-9_.-]+\/[a-z0-9_.-]+$/i.test(r.full_name));
-      localStorage.setItem(REPO_SOURCES_KEY, JSON.stringify(customRepos));
-    }
-    return true;
-  }
-
-  // 检查本地是否有云端没有的数据（需要上传同步）
-  function hasLocalExtraData(cloud){
-    const cloudPinned = new Set(cloud.pinned || []);
-    const cloudSelected = new Set(cloud.selected || []);
-    const cloudSites = new Set((cloud.sites || []).filter(s => s && s.url).map(s => s.url));
-    const cloudNames = cloud.names || {};
-    return [...selectedSet].some(k => !cloudSelected.has(k)) ||
-           [...pinnedList].some(p => !cloudPinned.has(p)) ||
-           customSites.some(s => !cloudSites.has(s.url)) ||
-           Object.keys(customNames).some(k => !cloudNames[k]);
-  }
-
-
 
   // 读取站点自带 JSON：同源路径优先 → jsDelivr CDN（国内可达性优于 raw）→ raw。
   // 返回解析后的 JSON 或 null
@@ -736,156 +655,20 @@
     return null;
   }
 
-  // 读取云端偏好：优先同源/raw（不受 API 限流、无需 Token），
-  // 失败时回退 Contents API。返回解析后的 JSON 或 null
-  async function fetchCloudPrefs(){
+  // 启动只读取旧配置中的访问密码，忽略其中所有卡片、收藏、顺序和名称。
+  async function fetchCloudPassword(){
     const cloud = await fetchJsonSmart(PREFS_FILE, PREFS_RAW);
-    if(cloud) return cloud;
+    if(cloud) return cloud.pwdHash || null;
     try{
-      const res = await fetchWithTimeout(PREFS_API + "?t=" + Date.now(), {
-        headers: apiHeaders(),
-        cache: 'no-store'
-      }, 8000);
+      const res = await fetchWithTimeout(PREFS_API + "?t=" + Date.now(), {headers:apiHeaders(),cache:"no-store"}, 8000);
       if(res.ok){
-        const fileData = await res.json();
-        if(fileData && fileData.content){
-          return JSON.parse(decodeURIComponent(escape(atob(fileData.content.replace(/\s/g,"")))));
-        }
+        const data = await res.json();
+        return JSON.parse(decodeURIComponent(escape(atob(data.content.replace(/\s/g,""))))).pwdHash || null;
       }
     }catch(e){}
     return null;
   }
 
-  // 从云端加载置顶、排序和回收站
-  // isPostRefresh: 表示在 refresh 之后调用，需要强制重新过滤 allItems
-  async function loadCloudPrefsAsync(isPostRefresh){
-    try{
-      const cloud = await fetchCloudPrefs();
-      if(!cloud) return;
-
-      const changed = applyCloudPrefs(cloud);
-      cloudPrefsLoaded = true;
-
-      // 本地有云端没有的数据时，自动上传同步（安全：saveCloudPrefs 会先合并再上传）
-      if(hasLocalExtraData(cloud)){
-        saveCloudPrefs(false);
-      }
-
-      if(cloud.pwdHash !== undefined){
-        cloudPwdHash = effectivePwdHash(cloud.pwdHash);
-        checkAuth();
-      }
-
-      // refresh 后或云端数据有变化时，重新渲染
-      if(changed || isPostRefresh){
-        renderChips(allItems);
-        applyFilter();
-        updateAddBadge();
-        if(libModal.classList.contains("show")) renderLibrary();
-      }
-    }catch(e){ /* 静默失败，使用本地数据 */ }
-  }
-
-  // 保存置顶、排序和回收站到云端
-  // immediate=true 时立即上传（用于删除/恢复操作），否则防抖 2 秒
-  // 上传前先读取云端数据并合并，确保不丢失其他设备的数据
-  function saveCloudPrefs(immediate, done){
-    const now = new Date().toISOString();
-    try{ localStorage.setItem(PREFS_TS_KEY, now); }catch(e){}
-
-    const token = getToken();
-    if(!token){ if(done) done(false, "no-token"); return; }
-
-    const doSave = async ()=>{
-      // 最多重试 3 次：409 冲突（其他设备/标签页刚写入）时重新读取再上传
-      for(let attempt = 0; attempt < 3; attempt++){
-        try{
-          // 先读取云端当前数据，合并后再上传（防止覆盖其他设备的数据）
-          let sha = null;
-          try{
-            const cacheBust = `?t=${Date.now()}`;
-            const getRes = await fetchWithTimeout(PREFS_API + cacheBust, {
-              headers: apiHeaders(),
-              cache: 'no-store'
-            }, 8000);
-            if(getRes.ok){
-              const fileData = await getRes.json();
-              sha = fileData.sha;
-
-
-            }
-          }catch(e){}
-
-          // 卡片选择：本地覆盖云端（用户最近操作的优先）
-          const mergedSelected = [...selectedSet];
-          // 自定义网站：本地覆盖云端（最后写入者优先，删除也能同步）
-          const mergedSites = [...customSites];
-          // 上传当前完整状态，取消置顶和删除名称也应生效
-          const mergedPinned = pinnedList.filter(k => selectedSet.has(k));
-          // 排序用本地覆盖（用户最近操作的优先）
-          const mergedOrder = customOrder.slice();
-          // 自定义名称保存当前值，避免恢复已清除的名称
-          const mergedNames = Object.assign({}, customNames);
-
-          const content = btoa(unescape(encodeURIComponent(JSON.stringify({
-            selected: mergedSelected,
-            sites: mergedSites,
-            pinned: mergedPinned,
-            order: mergedOrder,
-            names: mergedNames,
-            cards: boardSnapshots,
-            repos: customRepos,
-            version: 2,
-            pwdHash: cloudPwdHash || "",
-            updated: now
-          }))));
-
-          const body = {
-            message: `chore: sync preferences [${now}]`,
-            content: content
-          };
-          if(sha) body.sha = sha;
-
-          const res = await fetchWithTimeout(PREFS_API, {
-            method: "PUT",
-            headers: Object.assign({}, apiHeaders(), {"Content-Type": "application/json"}),
-            body: JSON.stringify(body)
-          }, 15000);
-
-          if(res.ok){
-            if(done) done(true);
-            else if(immediate) toastShow("已同步到云端", "ok");
-            return;
-          }
-          if(res.status === 409 && attempt < 2){
-            continue; // SHA 冲突：云端已被更新，重新读取后再试
-          }
-          if(done) done(false, "http-" + res.status);
-          else if(res.status === 401 && immediate){
-            toastShow("云端保存失败（授权已过期），本次更改仅保存在本机", "err");
-          }
-          return;
-        }catch(e){
-          if(attempt >= 2){
-            if(done) done(false, "network");
-            else if(immediate) toastShow("云端保存失败，请检查网络", "err");
-            return;
-          }
-        }
-      }
-    };
-
-    // 串行执行云端保存，防止连续操作时并发 GET-PUT 导致 409 冲突丢数据
-    const runTask = ()=>{ cloudSaveChain = cloudSaveChain.then(doSave, doSave).catch(()=>{}); };
-
-    if(immediate){
-      clearTimeout(cloudSaveTimer);
-      runTask();
-    }else{
-      clearTimeout(cloudSaveTimer);
-      cloudSaveTimer = setTimeout(runTask, 2000);
-    }
-  }
   function togglePin(key){
     if(pinnedSet.has(key)){
       pinnedList = pinnedList.filter(k => k !== key);
@@ -959,17 +742,10 @@
     try{ return JSON.parse(localStorage.getItem(SELECTED_KEY) || "[]"); }
     catch(e){ return []; }
   }
-  let saveSelTimer = null;
-  function saveSelected(syncNow){
+  function saveSelected(){
     captureBoard();
     try{ localStorage.setItem(SELECTED_KEY, JSON.stringify([...selectedSet])); }catch(e){}
-    markSelEdit();
     updateAddBadge();
-    if(syncNow) saveCloudPrefs(true);
-    else{
-      clearTimeout(saveSelTimer);
-      saveSelTimer = setTimeout(()=>saveCloudPrefs(false), 1500);
-    }
   }
   function updateAddBadge(){
     const n = allItems.filter(it => !selectedSet.has(itemKey(it))).length;
@@ -1011,16 +787,14 @@
     allItems = mergeBoard(allItems.filter(it => !it.isSite).concat(sitesToItems()));
   }
 
-  function saveCustomSites(syncNow){
+  function saveCustomSites(){
     persistBoard();
     try{ localStorage.setItem(SITES_KEY, JSON.stringify(customSites)); }catch(e){}
-    markSelEdit();
     ensureSites();
     renderChips(allItems);
     applyFilter();
     updateAddBadge();
     if(libModal.classList.contains("show")) renderLibrary();
-    if(syncNow) saveCloudPrefs(true);
   }
 
   // 添加自定义网站：url 必填，标题留空则尝试自动抓取（跨域失败则用域名）
@@ -1043,7 +817,7 @@
     customSites.push(site);
     siteUrlInput.value = "";
     siteTitleInput.value = "";
-    saveCustomSites(true);
+    saveCustomSites();
     toastShow("已添加网站，点击列表中的「添加」加入主页", "ok");
     // 异步尝试抓取页面标题（多数网站跨域受限，失败则保持域名显示）
     if(!title){
@@ -1052,7 +826,7 @@
           const s = customSites.find(x => x.id === site.id);
           if(s && !s.title){
             s.title = (m.h1 || m.title).slice(0, 60);
-            saveCustomSites(false);
+            saveCustomSites();
           }
         }
       });
@@ -1070,10 +844,10 @@
     customOrder = customOrder.filter(k => k !== key);
     delete customNames[key];
     customSites = customSites.filter(x => x.id !== id);
-    saveSelected(false);
+    saveSelected();
     savePinnedOrder();
     saveCustomNames();
-    saveCustomSites(true);
+    saveCustomSites();
     toastShow(`已删除网站「${s.title || s.url}」`, "ok");
   }
 
@@ -1217,7 +991,7 @@
       snap.meta = Object.assign({}, snap.meta, {title:meta.title, h1:""});
       persistBoard();
       saveCache(allItems, false);
-      saveCloudPrefs(false);
+
       renderChips(allItems); applyFilter();
       if(libModal.classList.contains("show")) renderLibrary();
       toastShow(customNames[key] ? "已抓取标题，保留你的自定义名称" : "网页标题已更新", "ok");
@@ -1345,7 +1119,7 @@
       customRepos = customRepos.filter(repo => repo.full_name !== button.dataset.removeRepo);
       localStorage.setItem(REPO_SOURCES_KEY, JSON.stringify(customRepos));
       persistBoard();
-      saveCloudPrefs(false);
+
       renderRepoSources();
       toastShow("已停止同步该来源，已添加卡片保持不变", "ok");
     }));
@@ -1371,7 +1145,7 @@
       if(!customRepos.some(source => source.full_name.toLowerCase() === repo.full_name.toLowerCase())) customRepos.push(repo);
       localStorage.setItem(REPO_SOURCES_KEY, JSON.stringify(customRepos));
       persistBoard();
-      saveCloudPrefs(false);
+
       saveCache(allItems, false);
       renderRepoSources();
       renderLibrary();
@@ -1897,7 +1671,7 @@
     overlay.querySelector(".btn-cancel").addEventListener("click", ()=> overlay.remove());
     overlay.querySelector(".btn-danger").addEventListener("click", ()=>{
       selectedSet.delete(key);
-      saveSelected(true);
+      saveSelected();
       // 移除时同时从 pinned 和 order 中移除
       pinnedList = pinnedList.filter(k => k !== key);
       pinnedSet.delete(key);
@@ -1999,7 +1773,7 @@
           selectedSet.add(key);
           toastShow("已添加卡片","ok");
         }
-        saveSelected(true);
+        saveSelected();
         renderLibrary();
         renderChips(allItems);
         applyFilter();
@@ -2072,7 +1846,7 @@
 
   // ---- 主流程 ----
   // 手动模式：仅当用户点击「同步」(force=true) 时才联网刷新；
-  // 平时打开只从本机恢复卡片；初始化仍会读取云端访问密码和新设备偏好。
+  // 平时打开只从本机恢复卡片；初始化仅兼容读取原有访问密码，不读取云端卡片。
   async function load(force){
     if(syncBusy) return;
     setSyncBusy(true);
@@ -2081,10 +1855,6 @@
       const cache = loadAnyCache();
       if(!force){
         if((cache && cache.items && cache.items.length) || Object.keys(boardSnapshots).length || customSites.length){
-          if(!cloudPrefsLoaded){
-            renderSkeleton(4);
-            await loadCloudPrefsAsync();
-          }
           allItems = mergeBoard(cache?.items || []);
           metaMap = cache?.meta || {};
           ensureSites();
@@ -2105,9 +1875,6 @@
       // force=true：用户主动点「同步」
       if(cache && cache.items && cache.items.length){
         // 先用缓存渲染，避免同步过程中白屏
-        if(!cloudPrefsLoaded){
-          await loadCloudPrefsAsync();
-        }
         allItems = mergeBoard(cache?.items || []);
         metaMap = cache?.meta || {};
         ensureSites();
@@ -2208,7 +1975,7 @@
   });
   libAddAllBtn.addEventListener("click", ()=>{
     allItems.forEach(it => selectedSet.add(itemKey(it)));
-    saveSelected(true);
+    saveSelected();
     renderLibrary();
     renderChips(allItems);
     applyFilter();
@@ -2220,7 +1987,7 @@
     pinnedList = [];
     pinnedSet.clear();
     customOrder = [];
-    saveSelected(true);
+    saveSelected();
     savePinnedOrder();
     renderLibrary();
     renderChips(allItems);
@@ -2233,53 +2000,18 @@
   siteUrlInput.addEventListener("keydown", e=>{ if(e.key === "Enter") addCustomSite(); });
   siteTitleInput.addEventListener("keydown", e=>{ if(e.key === "Enter") addCustomSite(); });
 
-  // 设置模态框事件
-  function updateSyncState(){
-    if(!syncStateEl) return;
-    if(getToken()){
-      syncStateEl.textContent = "已配置：本机改动会自动上传到云端";
-      syncStateEl.style.color = "var(--muted)";
-    }else{
-      syncStateEl.textContent = "未配置：卡片只保存在本机，其他设备看不到";
-      syncStateEl.style.color = "var(--rose)";
-    }
-  }
-  tokenBtn.addEventListener("click", ()=>{
-    tokenInput.value = getToken();
+  // 设置仅保留密码。
+  settingsBtn.addEventListener("click", ()=>{
     pwdInput.value = "";
-    updateSyncState();
-    tokenModal.classList.add("show");
+    settingsModal.classList.add("show");
   });
-  tokenCloseBtn.addEventListener("click", ()=> tokenModal.classList.remove("show"));
-  tokenModal.addEventListener("click", e=>{
-    if(e.target === tokenModal) tokenModal.classList.remove("show");
-  });
-  tokenSaveBtn.addEventListener("click", ()=>{
-    const val = tokenInput.value.trim();
-    try{
-      if(val) localStorage.setItem(TOKEN_KEY, val);
-      else localStorage.removeItem(TOKEN_KEY);
-    }catch(e){}
-    if(!val){
-      toastShow("请输入令牌", "err");
-      return;
-    }
-    updateSyncState();
-    toastShow("令牌已保存，正在上传本机卡片…", "ok");
-    saveCloudPrefs(true, (ok)=>{
-      if(ok) toastShow("已上传：本机卡片已同步到云端", "ok");
-      else toastShow("上传失败，请检查令牌权限与网络", "err");
-    });
-  });
-  tokenClearBtn.addEventListener("click", ()=>{
-    tokenInput.value = "";
-    try{ localStorage.removeItem(TOKEN_KEY); }catch(e){}
-    updateSyncState();
-    toastShow("同步令牌已清除", "ok");
+  settingsCloseBtn.addEventListener("click", ()=> settingsModal.classList.remove("show"));
+  settingsModal.addEventListener("click", e=>{
+    if(e.target === settingsModal) settingsModal.classList.remove("show");
   });
 
   document.addEventListener("keydown", e=>{
-    if(e.key === "Escape"){ libModal.classList.remove("show"); tokenModal.classList.remove("show"); }
+    if(e.key === "Escape"){ libModal.classList.remove("show"); settingsModal.classList.remove("show"); }
   });
 
   // ---- 登录密码事件 ----
@@ -2311,9 +2043,9 @@
       toastShow("请输入密码", "err");
       return;
     }
-    await setCloudPwd(val || null);
+    if(!await setCloudPwd(val || null)) return;
     pwdInput.value = "";
-    tokenModal.classList.remove("show");
+    settingsModal.classList.remove("show");
     if(!val){ sessionStorage.removeItem(AUTH_KEY); }
   });
 
@@ -2321,47 +2053,18 @@
 
   // ---- 初始化：先检查密码，再加载内容 ----
   async function initPage(){
-    // 一次性配置入口：地址栏片段带 #sync-token=xxx 时写入本机同步令牌并清除片段
-    // （用于免手动粘贴完成跨设备同步配置；令牌只落在本机浏览器）
-    try{
-      const m = (location.hash || "").match(/sync-token=([^&]+)/);
-      if(m && m[1]){
-        localStorage.setItem(TOKEN_KEY, decodeURIComponent(m[1]));
-        try{ history.replaceState(null, "", location.pathname + location.search); }catch(e){}
-        setTimeout(()=> toastShow("同步令牌已配置，正在上传本机卡片…", "ok"), 600);
-      }
-    }catch(e){}
-
-    // 清除上次会话的认证状态，每次打开/刷新都重新验证密码
+    // 旧令牌链接不再启用任何自动同步。
+    if(/(?:^#|&)sync-token=/.test(location.hash || "")){
+      try{ history.replaceState(null, "", location.pathname + location.search); }catch(e){}
+    }
     try{ sessionStorage.removeItem(AUTH_KEY); }catch(e){}
-
-    // 从云端获取偏好设置（密码 + 卡片选择 + 置顶 + 排序）
-    // raw 优先（无限流、无需 Token），API 兜底
-    try{
-      const cloud = await fetchCloudPrefs();
-      if(cloud){
-        // 应用全部云端偏好（卡片选择、自定义网站、置顶、排序）
-        applyCloudPrefs(cloud);
-        cloudPrefsLoaded = true;
-
-        // 本地有云端没有的数据时，自动上传同步
-        if(hasLocalExtraData(cloud)){
-          saveCloudPrefs(false);
-        }
-
-        cloudPwdHash = effectivePwdHash(cloud.pwdHash);
-        if(cloudPwdHash){
-          // 需要密码，显示认证遮罩
-          $("#initLoader").remove();
-          authMask.classList.add("show");
-          setTimeout(()=> authInput.focus(), 300);
-          return;
-        }
-      }
-    }catch(e){}
-
-    // 无密码或获取失败，直接加载
+    cloudPwdHash = effectivePwdHash(await fetchCloudPassword());
     $("#initLoader").remove();
+    if(cloudPwdHash){
+      authMask.classList.add("show");
+      setTimeout(()=> authInput.focus(), 300);
+      return;
+    }
     load(false);
   }
   initPage();
