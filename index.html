@@ -474,7 +474,7 @@
  *  5. 支持分类筛选 / 关键词搜索 / 置顶 / 拖拽排序 / 重命名
  *  6. 卡片选择、自定义网站、置顶和排序仅在本机保存，仓库列表仅手动同步
  * ============================================================ */
-(function(){
+(async function(){
   "use strict";
 
   const DEFAULT_USER = "xie1106";
@@ -488,7 +488,32 @@
   const SITES_KEY = `reporthub:sites:v1:${user}`;        // 自定义网站列表
   const BOARD_KEY = `reporthub:board:v1:${user}`;
   const REPO_SOURCES_KEY = `reporthub:repos:v1:${user}`;
-  const savedBoard = readStored(BOARD_KEY, null);
+  // A second local database survives a missing/corrupt localStorage board.
+  // Revisions also prevent an older open tab from saving its stale selection.
+  let boardDatabase = null;
+  try{
+    boardDatabase = await new Promise((resolve, reject) => {
+      const request = indexedDB.open("reporthub-local-boards", 1);
+      request.onupgradeneeded = () => request.result.createObjectStore("boards");
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+      request.onblocked = () => resolve(null);
+    });
+  }catch(e){}
+  let savedBoard = readStored(BOARD_KEY, null);
+  try{
+    const backup = boardDatabase && await new Promise((resolve, reject) => {
+      const request = boardDatabase.transaction("boards").objectStore("boards").get(BOARD_KEY);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    if(backup && Array.isArray(backup.selected) && (!savedBoard || (backup.revision || 0) > (savedBoard.revision || 0))){
+      savedBoard = backup;
+      try{ localStorage.setItem(BOARD_KEY, JSON.stringify(backup)); }catch(e){}
+    }
+  }catch(e){}
+  let boardRevision = savedBoard?.revision || 0;
+  let boardBaseline = savedBoard ? JSON.stringify(savedBoard) : "";
   const ORDER_KEY = `reporthub:order:v4:${user}`;
   // 仅兼容原有密码设置，不读取或写入云端卡片。
   const PREFS_FILE = "_prefs.json";
@@ -861,18 +886,70 @@
     return selectedSet.has(itemKey(item)) && snap ? snap.meta || {} : metaMap[item.url] || {};
   }
   function persistBoard(){
+    // A background tab may still have yesterday's empty board in memory.
+    // Adopt the newer saved board before any automatic capture can overwrite it.
+    if(restoreNewerBoard()) return;
+    const state = {version:1, cards:boardSnapshots,
+      selected:[...selectedSet], order:customOrder, pinned:pinnedList,
+      names:customNames, sites:customSites, repos:customRepos};
+    const previous = boardBaseline ? JSON.parse(boardBaseline) : null;
+    if(previous && boardRevision){
+      delete previous.revision;
+      if(JSON.stringify(previous) === JSON.stringify(state)) return;
+    }
+    state.revision = Math.max(Date.now(), boardRevision + 1);
+    boardRevision = state.revision;
+    const serialized = JSON.stringify(state);
+    let primarySaved = false;
     try{
-      localStorage.setItem(BOARD_KEY, JSON.stringify({version:1, cards:boardSnapshots,
-        selected:[...selectedSet], order:customOrder, pinned:pinnedList,
-        names:customNames, sites:customSites, repos:customRepos}));
-    }catch(e){
-      if(!boardStorageWarning){
+      localStorage.setItem(BOARD_KEY, serialized);
+      primarySaved = true;
+    }catch(e){}
+    boardBaseline = serialized;
+    if(boardDatabase){
+      try{
+        const tx = boardDatabase.transaction("boards", "readwrite");
+        const store = tx.objectStore("boards"), request = store.get(BOARD_KEY);
+        request.onsuccess = () => {
+          if(!request.result || (request.result.revision || 0) <= state.revision) store.put(state, BOARD_KEY);
+        };
+        tx.onabort = tx.onerror = () => { if(!primarySaved) warnBoardStorage(); };
+      }catch(e){ if(!primarySaved) warnBoardStorage(); }
+    }else if(!primarySaved) warnBoardStorage();
+  }
+  function warnBoardStorage(){
+    if(!boardStorageWarning){
         boardStorageWarning = true;
         toastShow("浏览器存储失败，本次改动暂未保存，请勿关闭页面", "err");
-      }
     }
   }
+  function restoreNewerBoard(){
+    const latest = readStored(BOARD_KEY, null);
+    if(!latest || !Array.isArray(latest.selected) || (latest.revision || 0) <= boardRevision) return false;
+    selectedSet = new Set(latest.selected);
+    boardSnapshots = latest.cards || {};
+    customOrder = latest.order || [];
+    pinnedList = latest.pinned || [];
+    pinnedSet = new Set(pinnedList);
+    customNames = latest.names || {};
+    customSites = latest.sites || [];
+    customRepos = latest.repos || [];
+    boardRevision = latest.revision;
+    boardBaseline = JSON.stringify(latest);
+    allItems = mergeBoard(allItems.filter(item => !item.isSite).concat(sitesToItems()));
+    return true;
+  }
+  function renderSavedBoard(){
+    if(!restoreNewerBoard()) return;
+    renderChips(allItems); applyFilter(); updateAddBadge();
+    if(libModal.classList.contains("show")) renderLibrary();
+  }
+  window.addEventListener("storage", event => { if(event.key === BOARD_KEY) renderSavedBoard(); });
+  window.addEventListener("pageshow", renderSavedBoard);
+  window.addEventListener("focus", renderSavedBoard);
+  document.addEventListener("visibilitychange", () => { if(!document.hidden) renderSavedBoard(); });
   function captureBoard(){
+    restoreNewerBoard();
     for(const item of allItems){
       const key = itemKey(item);
       if(selectedSet.has(key) && !Object.hasOwn(boardSnapshots, key)){
@@ -1849,6 +1926,7 @@
   // 平时打开只从本机恢复卡片；初始化仅兼容读取原有访问密码，不读取云端卡片。
   async function load(force){
     if(syncBusy) return;
+    restoreNewerBoard();
     setSyncBusy(true);
     refreshBtn.style.opacity = .6; refreshBtn.style.pointerEvents = "none";
     try{
