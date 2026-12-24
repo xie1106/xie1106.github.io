@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>网页集合</title>
+<title>我的网页工作台</title>
 <meta name="description" content="你的常用网页工作台，自动保存卡片并在其他电脑恢复。">
 <style>
   :root{
@@ -500,7 +500,7 @@ html[data-workspace-ready="true"] .workspace-loader{display:none}
     <div class="modal-body" style="padding:20px">
       <div>
         <p style="font-size:12px;color:var(--muted);line-height:1.7;margin-bottom:14px">
-          设置访问密码。卡片的跨电脑保存请使用工具栏「云端卡片」。
+          设置访问密码。卡片的跨电脑保存请点击首页右上角保存状态。
         </p>
         <input id="pwdInput" type="password" placeholder="设置新密码（留空清除）" style="width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:9px;font-size:13px;margin-bottom:10px" autocomplete="new-password">
         <div style="display:flex;gap:8px;justify-content:flex-end">
@@ -2097,7 +2097,7 @@ html[data-workspace-ready="true"] .workspace-loader{display:none}
     $("#metricCards").textContent=selectedSet.size; $("#navAllCount").textContent=selectedSet.size;
     $("#metricFavorites").textContent=[...pinnedSet].filter(key=>selectedSet.has(key)).length;
     $("#navFavoriteCount").textContent=$("#metricFavorites").textContent;
-    $("#metricSources").textContent=new Set(Object.values(boardSnapshots).filter(snap=>snap?.item?.repo).map(snap=>snap.item.isSite?new URL(snap.item.url).hostname:snap.item.repo.full_name||snap.item.repo.name)).size;
+    $("#metricSources").textContent=new Set(Object.values(boardSnapshots).filter(snap=>snap?.item?.repo).map(snap=>snap.item.isSite?new URL(snap.item.url).hostname:snap.item.repo.full_name||(snap.item.repo.owner?.login||user)+"/"+snap.item.repo.name)).size;
   }
   function rememberCloudBoard(sha, content, legacy=false){
     try{ localStorage.setItem(CLOUD_BOARD_KEY, JSON.stringify({sha,content,legacy,syncedAt:new Date().toISOString()})); cloudState="saved"; cloudStateMessage=""; }
