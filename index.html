@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>网页集合</title>
-<meta name="description" content="自动收集 GitHub Pages 网页，支持分类筛选与手动管理">
+<meta name="description" content="你的常用网页工作台，自动保存卡片并在其他电脑恢复。">
 <style>
   :root{
     --bg:#f1f5f9; --surface:#ffffff; --surface-2:#f8fafc;
@@ -328,20 +328,94 @@
   .repo-source{display:inline-flex;align-items:center;gap:6px;margin:3px 10px 3px 0}
   .repo-source button{color:var(--rose);padding:2px 5px}
   @media(pointer:coarse){.card-edit,.card-pin,.card-del,.card-fetch{opacity:1}.card{touch-action:pan-y}}
-</style>
+  /* Workspace: quiet navigation, visible save state, content first. */
+  :root{--bg:#f6f7f9;--text:#202b36;--muted:#697682;--muted-2:#84909c;--accent:#167864;--accent-dark:#106451;--accent-soft:#edf6f2;--border:#e5e9ed;--radius:14px;--shadow:0 2px 5px #172b3504}
+  body{padding-left:216px}
+  .sidebar{position:fixed;inset:0 auto 0 0;width:216px;background:#fff;border-right:1px solid var(--border);padding:32px 20px;display:flex;flex-direction:column;z-index:5}
+  .brand{font-size:17px;font-weight:800;display:flex;gap:10px;align-items:center;margin-bottom:42px;letter-spacing:.5px}
+  .brand-mark{width:33px;height:33px;background:var(--accent);color:#fff;border-radius:10px;display:grid;place-items:center;font-size:20px}
+  .nav-label{font-size:10px;letter-spacing:2px;color:var(--muted-2);padding:0 12px;margin-bottom:12px}
+  .nav-button{display:flex;align-items:center;gap:10px;width:100%;padding:11px 12px;border-radius:9px;text-align:left;font-size:13px;color:var(--muted);margin-bottom:5px}
+  .nav-button.active{color:var(--accent-dark);background:var(--accent-soft);font-weight:700}
+  .nav-button:hover{background:var(--surface-2)}
+  .nav-count{margin-left:auto;font-size:11px}
+  .sidebar-note{margin-top:auto;font-size:11px;line-height:1.9;color:var(--muted-2);padding:16px 12px 0;border-top:1px solid var(--border)}
+  .header{background:transparent;color:var(--text);padding:42px 38px 22px;overflow:visible}
+  .header::after{display:none}
+  .header-inner{justify-content:space-between;align-items:flex-start;gap:22px;max-width:1280px}
+  .eyebrow{font-size:10px;font-weight:700;letter-spacing:2px;color:var(--accent);margin-bottom:7px}
+  .header-inner h1{font-size:29px;letter-spacing:-1px;font-weight:750}
+  .header-inner .sub{color:var(--muted);font-size:12px;margin-top:8px;line-height:1.9}
+  .header-inner .sub code{background:#e9eeed;color:var(--accent-dark)}
+  .save-panel{max-width:400px;min-width:230px;background:#fff;border:1px solid var(--border);border-radius:12px;padding:12px 15px;text-align:left;display:flex;gap:10px;align-items:center}
+  .save-dot{height:8px;width:8px;flex:none;background:var(--muted-2);border-radius:50%}
+  .save-panel[data-state="saved"] .save-dot{background:var(--green)}
+  .save-panel[data-state="pending"] .save-dot,.save-panel[data-state="error"] .save-dot,.save-panel[data-state="conflict"] .save-dot{background:var(--amber)}
+  .save-panel[data-state="busy"] .save-dot{background:var(--sky);animation:save-pulse 1s infinite alternate}
+  .save-title{font-size:12px;font-weight:700;display:block}.save-detail{font-size:11px;color:var(--muted);display:block;margin-top:2px;line-height:1.6}
+  @keyframes save-pulse{to{opacity:.3}}
+  .workspace-summary{max-width:1280px;margin:0 auto 22px;display:flex;gap:30px;align-items:center;padding:0 0 20px;border-bottom:1px solid var(--border)}
+  .workspace-summary strong{font-size:23px;font-weight:650;margin-right:6px;letter-spacing:-.6px}.workspace-summary span{font-size:12px;color:var(--muted)}
+  .toolbar-wrap{max-width:1356px;margin:0 auto;padding:0 38px}
+  .toolbar{background:transparent;border:0;box-shadow:none;padding:0;gap:16px}
+  .search{background:#fff;min-width:170px;max-width:440px;padding:11px 13px}
+  .tool-group{margin-left:auto}.btn{font-weight:500;background:#fff}.btn-primary{background:var(--accent);color:#fff}
+  #addBtn{order:-1;background:var(--accent);border-color:var(--accent);color:#fff;padding:10px 14px}
+  #cloudBoardBtn{display:none}.chips{margin-top:5px;gap:8px}.chip{background:transparent;border-color:transparent;border-radius:7px;padding:6px 10px;font-weight:500}
+  .chip.active{background:#e7efec;color:var(--accent-dark);border-color:transparent}.chip.active .count{background:#d6e6df}
+  .main{max-width:1356px;padding:22px 38px 60px}.board-hint{font-size:11px;justify-content:space-between;color:var(--muted-2);margin-bottom:18px}
+  .grid{grid-template-columns:repeat(auto-fill,minmax(265px,1fr));gap:17px}
+  .card{padding:21px;min-height:220px;box-shadow:0 2px 5px #172b3503;gap:12px}.card:hover{border-color:#a9c8bd;transform:translateY(-2px)}
+  .card-title{font-size:17px;line-height:1.65;font-weight:650;padding-right:4px}.card-head{margin-bottom:4px}.card-date{display:none}
+  .card-actions{top:13px;right:13px}.card-actions button{opacity:.65;background:#fff;border:0}.card-actions button:hover{opacity:1;background:var(--accent-soft)}
+  .card.pinned{border-color:#c4dbd1;box-shadow:none}.card.pinned::before{background:#5a9f85;width:3px}.card-pin.pinned{color:#a77b19}
+  .card.pinned:hover{border-color:#a9c8bd;box-shadow:0 4px 12px rgba(15,23,42,.08)}
+  .card-time{font-size:11px}.card-sub{font-size:10px}.card-foot{padding-top:13px;border-top:1px solid #f0f2f4}.card-foot .btn-primary{background:var(--accent-soft);color:var(--accent-dark);font-size:12px}
+  .card-foot .btn-ghost:last-child{display:none}.badge{font-size:10px;font-weight:500;border-radius:5px;padding:3px 7px}
+  .state-box{padding:60px 22px;background:#fff;border:1px dashed #d3ded9;border-radius:16px}.state-box p{line-height:1.9;max-width:480px;margin-left:auto;margin-right:auto}
+  .state-actions{display:flex;gap:10px;justify-content:center;margin-top:22px;flex-wrap:wrap}.state-box .state-actions .btn{margin-top:0}
+  .footer{font-size:11px;color:var(--muted-2)}
+  .cloud-alert{background:#fff8eb;border:1px solid #f1dfb7;border-radius:10px;padding:11px 15px;font-size:12px;line-height:1.8;margin:0 auto 18px;max-width:1280px;display:flex;align-items:center;gap:12px;justify-content:space-between}
+  .cloud-alert[hidden]{display:none}
+  @media(min-width:1600px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+  @media(max-width:1000px){body{padding-left:175px}.sidebar{width:175px;padding:28px 14px}.header{padding:30px 24px 20px}.toolbar-wrap{padding:0 24px}.main{padding:22px 24px 50px}.save-panel{min-width:200px;max-width:300px}.brand{font-size:15px}.workspace-summary{gap:18px}}
+  @media(max-width:760px){body{padding-left:0}.sidebar{position:static;width:100%;height:auto;padding:14px 20px;flex-direction:row;align-items:center;border-right:0;border-bottom:1px solid var(--border);gap:10px}.brand{margin:0 auto 0 0;font-size:14px}.brand-mark{width:28px;height:28px;font-size:17px}.sidebar .nav-label,.sidebar-note,.sidebar .nav-button[data-side="add"],.sidebar .nav-button[data-side="cloud"]{display:none}.sidebar .nav-button{width:auto;margin:0;padding:8px;font-size:12px}.sidebar .nav-count{display:none}.header{padding:25px 20px 20px}.header-inner{gap:18px}.header-inner h1{font-size:25px}.save-panel{max-width:none;width:100%;min-width:0}.toolbar-wrap{padding:0 20px}.main{padding:18px 20px 40px}.workspace-summary{gap:25px;padding-bottom:16px;margin-bottom:18px}.workspace-summary strong{font-size:21px}.workspace-summary span{font-size:11px}.toolbar{gap:12px}.search{max-width:none;flex-basis:100%;min-width:0}.tool-group{width:100%;gap:6px;margin:0;justify-content:space-between}.btn{font-size:12px;padding:8px 10px}.sort-sel{font-size:12px;padding:8px 24px 8px 9px}.chips{gap:3px}.chip{font-size:11px;padding:6px 7px}.board-hint{display:none}.grid{grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}.card{min-height:205px}.cloud-alert{flex-wrap:wrap}.footer{padding:15px 20px}}
+  @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;scroll-behavior:auto!important;transition:none!important}}
+.workspace-loader{position:fixed;inset:11px 38px auto auto;z-index:20;display:flex;gap:9px;align-items:center;padding:9px 13px;background:#fff;border:1px solid var(--border);border-radius:10px;font-size:11px;color:var(--muted);box-shadow:var(--shadow)}
+html[data-workspace-ready="true"] .workspace-loader{display:none}
+@media(max-width:760px){.workspace-loader{top:68px;right:20px}}</style>
 </head>
 <body>
 
+<aside class="sidebar" aria-label="主导航">
+  <div class="brand"><span class="brand-mark">▦</span> 网页工作台</div>
+  <div class="nav-label">WORKSPACE</div>
+  <button class="nav-button active" id="navAll">▦ <span>全部卡片</span><span class="nav-count" id="navAllCount">0</span></button>
+  <button class="nav-button" id="navFavorites">☆ <span>我的收藏</span><span class="nav-count" id="navFavoriteCount">0</span></button>
+  <button class="nav-button" data-side="add" id="navAdd">＋ <span>添加网页</span></button>
+  <button class="nav-button" data-side="cloud" id="navCloud">☁ <span>云端与恢复</span></button>
+  <div class="sidebar-note">常用的网页，放在一起。<br>选择与排列随你保存，<br>换台电脑，也能继续。</div>
+</aside>
 <header class="header">
   <div class="header-inner">
     <div>
-      <h1>网页集合</h1>
-      <div class="sub">同步 <code id="userTag">xie1106</code> 的 Git 仓库内容 · 手动同步 · 卡片保存在本机</div>
+      <div class="eyebrow">YOUR DAILY SPACE</div>
+      <h1>我的网页工作台</h1>
+      <div class="sub">把常用网页留在手边，每次打开接着用。<br>仓库 <code id="userTag">xie1106</code> · 打开恢复云端，改动自动保存</div>
     </div>
+    <button class="save-panel" id="savePanel" data-state="busy" title="查看保存状态与云端恢复">
+      <span class="save-dot"></span><span><span class="save-title" id="saveTitle">正在恢复工作台</span><span class="save-detail" id="saveDetail">先显示本机卡片，再核对云端记录</span></span><span style="margin-left:auto;color:var(--muted)">↗</span>
+    </button>
   </div>
 </header>
 
 <div class="toolbar-wrap">
+  <div class="workspace-summary" aria-label="工作台概览">
+    <div><strong id="metricCards">0</strong><span>个常用网页</span></div>
+    <div><strong id="metricFavorites">0</strong><span>个收藏</span></div>
+    <div><strong id="metricSources">0</strong><span>个来源</span></div>
+  </div>
+  <div class="cloud-alert" id="cloudAlert" hidden><span id="cloudAlertText"></span><button class="btn" id="cloudAlertAction">查看并处理</button></div>
   <div class="toolbar">
     <div class="search">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
@@ -354,9 +428,10 @@
         <option value="created">最新创建</option>
         <option value="name">名称排序</option>
       </select>
-      <button class="btn" id="refreshBtn" title="手动更新卡片库，保留已添加卡片">
+      <button class="btn" id="cloudBoardBtn" title="上传或恢复跨电脑共享的卡片">云端卡片</button>
+      <button class="btn" id="refreshBtn" title="手动同步云端卡片并更新待选库">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
-        手动同步
+        更新网页库
       </button>
       <button class="btn btn-trash" id="addBtn" title="从 Git 仓库内容中选择要展示的卡片">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
@@ -373,12 +448,12 @@
 </div>
 
 <main class="main">
-  <div class="board-hint"><span>拖动卡片调整顺序 · 手机长按后拖动 · 键盘 Alt + 方向键移动 · 卡片右上角 T 抓取标题 · 收藏和卡片自动保存到本机</span><span id="lastSync" role="status"></span></div>
+  <div class="board-hint"><span>你的排列，由你决定 · 拖动排序 · ☆ 收藏置顶 · T 更新标题</span><span id="lastSync" role="status"></span></div>
   <div class="grid" id="grid"></div>
 </main>
 
 <footer class="footer">
-  同步 Git 仓库内容 · 自主选择展示卡片 · 手机长按卡片可拖拽排序 · 手动同步，已选卡片不会被自动改动
+  让常用网页各就其位 · 本机即时保存 · 云端保留最近一次成功保存的工作台
 </footer>
 
 <div class="modal-mask" id="libModal" role="dialog" aria-modal="true" aria-labelledby="libraryTitle">
@@ -425,13 +500,38 @@
     <div class="modal-body" style="padding:20px">
       <div>
         <p style="font-size:12px;color:var(--muted);line-height:1.7;margin-bottom:14px">
-          设置访问密码。保留原有密码设置方式；卡片与收藏只保存在当前浏览器。
+          设置访问密码。卡片的跨电脑保存请使用工具栏「云端卡片」。
         </p>
         <input id="pwdInput" type="password" placeholder="设置新密码（留空清除）" style="width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:9px;font-size:13px;margin-bottom:10px" autocomplete="new-password">
         <div style="display:flex;gap:8px;justify-content:flex-end">
           <button class="btn btn-primary" id="pwdSaveBtn" style="background:var(--accent);color:#fff;border:none">设置密码</button>
         </div>
       </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-mask" id="cloudBoardModal" role="dialog" aria-modal="true" aria-label="云端卡片">
+  <div class="modal" style="max-width:500px">
+    <div class="modal-head"><h3>云端卡片</h3><button class="modal-close" id="cloudBoardCloseBtn" aria-label="关闭">×</button></div>
+    <div class="modal-body" style="padding:20px">
+      <p style="font-size:13px;line-height:1.8;margin-bottom:12px">打开工作台时自动恢复云端卡片。连接上传授权后，添加、收藏、重命名和拖动会自动保存，其他电脑打开即可接着用。</p>
+      <p id="cloudBoardStatus" role="status" style="font-size:13px;line-height:1.8;margin-bottom:12px"></p>
+      <div id="cloudBoardConflict" hidden>
+        <p style="font-size:13px;line-height:1.8;margin-bottom:10px">本机和云端都有不同的改动，请选择保留哪一份。取消不会改动任何一份。</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">
+          <button class="btn" id="cloudBoardDownloadBtn">使用云端卡片</button>
+          <button class="btn" id="cloudBoardUploadBtn">用本机更新云端</button>
+        </div>
+      </div>
+      <details id="cloudBoardAuth">
+        <summary style="cursor:pointer;font-size:13px;margin-bottom:10px">上传授权</summary>
+        <p style="font-size:12px;line-height:1.8;color:var(--muted);margin-bottom:10px">上传需要此 GitHub 仓库 Contents 读写权限的令牌。令牌仅保存在当前浏览器，不上传到仓库。其他电脑只恢复卡片时无需令牌。</p>
+        <label for="cloudBoardToken" style="font-size:12px">GitHub 授权令牌</label>
+        <input id="cloudBoardToken" type="password" autocomplete="off" placeholder="输入 GitHub 令牌" style="width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:9px;font-size:13px;margin:8px 0 12px">
+      </details>
+      <p style="font-size:12px;line-height:1.8;color:var(--muted);margin:10px 0">卡片名称和链接会写进公开仓库的独立文件。仓库及卡片链接保持公开可读；这里不会读取或改写访问密码。</p>
+      <button class="btn btn-primary" id="cloudBoardSyncBtn">连接并同步</button>
     </div>
   </div>
 </div>
@@ -457,11 +557,8 @@
 </div>
 
 <!-- 初始加载遮罩 -->
-<div id="initLoader">
-  <div style="color:#fff;font-size:14px;display:flex;align-items:center;gap:10px">
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="spin"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>
-    加载中…
-  </div>
+<div id="initLoader" class="workspace-loader">
+  <span class="save-dot"></span> 正在恢复你的工作台…
 </div>
 
 <script>
@@ -472,7 +569,7 @@
  *  3. 支持手动添加任意外部网站作为卡片（自定义网站）
  *  4. 主页面只展示已选择的卡片；删除卡片 = 取消选择
  *  5. 支持分类筛选 / 关键词搜索 / 置顶 / 拖拽排序 / 重命名
- *  6. 卡片选择、自定义网站、置顶和排序仅在本机保存，仓库列表仅手动同步
+ *  6. 本机即时保存；点击同步时上传或恢复云端卡片，仓库列表仅手动同步
  * ============================================================ */
 (async function(){
   "use strict";
@@ -488,6 +585,8 @@
   const SITES_KEY = `reporthub:sites:v1:${user}`;        // 自定义网站列表
   const BOARD_KEY = `reporthub:board:v1:${user}`;
   const REPO_SOURCES_KEY = `reporthub:repos:v1:${user}`;
+  const CLOUD_BOARD_KEY = `reporthub:cloud-board:v1:${user}`;
+  const CLOUD_BOARD_API = `https://api.github.com/repos/${user}/${user}.github.io/contents/_board.json`;
   // A second local database survives a missing/corrupt localStorage board.
   // Revisions also prevent an older open tab from saving its stale selection.
   let boardDatabase = null;
@@ -512,6 +611,16 @@
       try{ localStorage.setItem(BOARD_KEY, JSON.stringify(backup)); }catch(e){}
     }
   }catch(e){}
+  if(!savedBoard){
+    try{
+      const lastSynced = readStored(CLOUD_BOARD_KEY, null);
+      const lastBoard = lastSynced && JSON.parse(lastSynced.content);
+      if(lastBoard && validCloudBoard(lastBoard)){
+        savedBoard = {...lastBoard,revision:Date.now()};
+        localStorage.setItem(BOARD_KEY, JSON.stringify(savedBoard));
+      }
+    }catch(e){}
+  }
   let boardRevision = savedBoard?.revision || 0;
   let boardBaseline = savedBoard ? JSON.stringify(savedBoard) : "";
   const ORDER_KEY = `reporthub:order:v4:${user}`;
@@ -551,7 +660,7 @@
   const settingsBtn = $("#settingsBtn");
   const settingsModal = $("#settingsModal");
   const settingsCloseBtn = $("#settingsCloseBtn");
-  const TOKEN_KEY = `reporthub:token`; // 兼容保留：已有令牌仅供仓库读取和用户主动修改密码使用，不同步卡片
+  const TOKEN_KEY = `reporthub:token`; // 上传授权仅保存在当前浏览器，绝不写入仓库文件
   const LOCAL_PWD_KEY = `reporthub:localpwdhash`; // 本机访问密码，兼容原有设置
   const AUTH_KEY = `reporthub:auth`; // sessionStorage key for auth state
   const authMask = $("#authMask");
@@ -617,6 +726,7 @@
   let allItems = [];
   let metaMap = {};          // url -> {title, desc, h1}
   let currentCategory = "all";
+  let favoritesOnly = false;
   let selectedSet = new Set(savedBoard && Array.isArray(savedBoard.selected) ? savedBoard.selected : loadSelected());
   let boardSnapshots = savedBoard && savedBoard.cards || {};
   let customRepos = savedBoard && savedBoard.repos || readStored(REPO_SOURCES_KEY, []);
@@ -916,6 +1026,8 @@
         tx.onabort = tx.onerror = () => { if(!primarySaved) warnBoardStorage(); };
       }catch(e){ if(!primarySaved) warnBoardStorage(); }
     }else if(!primarySaved) warnBoardStorage();
+    updateCloudBoardStatus();
+    scheduleCloudSave();
   }
   function warnBoardStorage(){
     if(!boardStorageWarning){
@@ -943,6 +1055,7 @@
     if(!restoreNewerBoard()) return;
     renderChips(allItems); applyFilter(); updateAddBadge();
     if(libModal.classList.contains("show")) renderLibrary();
+    updateCloudBoardStatus();
   }
   window.addEventListener("storage", event => { if(event.key === BOARD_KEY) renderSavedBoard(); });
   window.addEventListener("pageshow", renderSavedBoard);
@@ -1356,14 +1469,16 @@
   // ---- 渲染：卡片 ----
   function renderCards(items){
     if(!items.length){
-      if(selectedSet.size === 0 && allItems.length){
+      if(selectedSet.size === 0){
         stateBox('<circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/>',
-          `还没有选择要展示的网页`,
-          `已从 Git 仓库同步到 ${allItems.length} 个网页，点击下方按钮挑选要加入的卡片。`,
-          "选择卡片","window.__openLib()");
+          `欢迎回到你的工作台`,
+          `我们会自动恢复云端保存的卡片。如果是第一次使用，可以从网页库挑选，也可以直接添加仓库或网站。`,null,null);
+        grid.querySelector(".state-box").insertAdjacentHTML("beforeend",'<div class="state-actions"><button class="btn btn-primary" id="emptyAddBtn">＋ 添加常用网页</button><button class="btn" id="emptyRestoreBtn">恢复云端记录</button></div>');
+        $("#emptyAddBtn").addEventListener("click",()=>window.__openLib());
+        $("#emptyRestoreBtn").addEventListener("click",()=>syncCloudBoard());
       }else{
         stateBox('<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
-          "没有匹配的网页","试试更换关键词、切换分类，或点击同步刷新数据。","重新同步","load(true)");
+          favoritesOnly?"还没有收藏的网页":"没有匹配的网页",favoritesOnly?"点击卡片右上角的星标，把常用网页放在这里。":"试试更换关键词或切换分类。",null,null);
       }
       resultCount.textContent = "";
       return;
@@ -1870,6 +1985,7 @@
     const q = searchInput.value.trim().toLowerCase();
     const sort = sortSel.value;
     let list = allItems.filter(it => selectedSet.has(itemKey(it)));
+    if(favoritesOnly) list = list.filter(it => pinnedSet.has(itemKey(it)));
     if(currentCategory !== "all"){
       list = list.filter(it => categorize(it, itemMeta(it)).key === currentCategory);
     }
@@ -1921,9 +2037,245 @@
     }catch(e){ return null; }
   }
 
+  // Cloud selection is independent of repository discovery and password configuration.
+  const cloudBoardModal = $("#cloudBoardModal");
+  let cloudBoardBusy = false;
+  let cloudConflictSha = null;
+  let cloudReady = false;
+  let cloudTimer = null;
+  let cloudBackground = false;
+  let cloudLastCheck = 0;
+  let cloudStateMessage = "";
+  let cloudState = "busy";
+  function scheduleCloudSave(){
+    clearTimeout(cloudTimer);
+    if(!cloudReady || !$("#cloudBoardConflict").hidden) return;
+    const base = readStored(CLOUD_BOARD_KEY,null);
+    if(base && !base.legacy && base.content === boardContent(currentBoard())) return;
+    if(!getToken()){ updateCloudBoardStatus(); return; }
+    cloudTimer = setTimeout(()=>syncCloudBoard("background"),1800);
+  }
+  function boardContent(board){
+    return JSON.stringify({version:1,cards:board.cards || {},selected:board.selected || [],
+      order:board.order || [],pinned:board.pinned || [],names:board.names || {},
+      sites:board.sites || [],repos:board.repos || []});
+  }
+  function currentBoard(){
+    return {version:1,cards:cloneData(boardSnapshots),selected:[...selectedSet],
+      order:[...customOrder],pinned:[...pinnedList],names:cloneData(customNames),
+      sites:cloneData(customSites),repos:cloneData(customRepos)};
+  }
+  function validCloudBoard(board){
+    const record = value => value && typeof value === "object" && !Array.isArray(value);
+    return record(board) && board.version === 1 && record(board.cards) && record(board.names)
+      && [board.selected,board.order,board.pinned].every(list => Array.isArray(list) && list.every(key => typeof key === "string"))
+      && [board.sites,board.repos].every(list => Array.isArray(list) && list.every(record))
+      && board.selected.every(key => Object.hasOwn(board.cards,key) && record(board.cards[key]) && record(board.cards[key].item)
+        && record(board.cards[key].item.repo) && /^https?:\/\//i.test(board.cards[key].item.url || ""))
+      && board.sites.every(site => /^https?:\/\//i.test(site.url || ""));
+  }
+  function updateCloudBoardStatus(message){
+    const base = readStored(CLOUD_BOARD_KEY, null);
+    const dirty = base ? base.content !== boardContent(currentBoard()) : selectedSet.size > 0 || customSites.length > 0;
+    const conflict = !$("#cloudBoardConflict").hidden;
+    if(message) cloudStateMessage = message;
+    else if(!cloudBoardBusy && !conflict && cloudState !== "error") cloudStateMessage = "";
+    let title, detail;
+    if(conflict){ title="两个版本需要确认"; detail=cloudStateMessage || "本机与云端都有改动，点击选择保留的版本"; cloudState="conflict"; }
+    else if(cloudState === "error"){ title="云端尚未保存成功"; detail=cloudStateMessage; }
+    else if(cloudBoardBusy){ title="正在同步工作台"; detail=cloudStateMessage || "本机卡片已保留，正在核对云端版本"; }
+    else if(dirty){ title=getToken()?"改动已保存在本机 · 等待云端保存":"仅本机保存 · 需要连接云端"; detail=getToken()?"停下操作后自动保存到 GitHub":"点击连接一次上传授权，其他电脑才能恢复这些改动"; cloudState="pending"; }
+    else if(base?.legacy){ title="已恢复旧版云端卡片"; detail="请确认卡片后连接上传授权，之后的改动才会跨电脑自动保存"; cloudState="pending"; }
+    else if(base){ title="工作台已保存到云端"; detail="其他电脑打开即可恢复 · " + (base.syncedAt?new Date(base.syncedAt).toLocaleString("zh-CN"):"已核对最近记录"); cloudState="saved"; }
+    else{ title="尚未建立云端工作台"; detail="已有记录会自动恢复；首次添加后请连接上传授权"; cloudState="pending"; }
+    $("#cloudBoardBtn").textContent = dirty ? "云端卡片 · 待上传" : "云端卡片";
+    $("#cloudBoardStatus").textContent=detail;
+    $("#saveTitle").textContent=title; $("#saveDetail").textContent=detail;
+    $("#savePanel").dataset.state=cloudState;
+    const warning = conflict || cloudState === "error" || (dirty && !getToken()) || base?.legacy;
+    $("#cloudAlert").hidden=!warning; $("#cloudAlertText").textContent=detail;
+    $("#metricCards").textContent=selectedSet.size; $("#navAllCount").textContent=selectedSet.size;
+    $("#metricFavorites").textContent=[...pinnedSet].filter(key=>selectedSet.has(key)).length;
+    $("#navFavoriteCount").textContent=$("#metricFavorites").textContent;
+    $("#metricSources").textContent=new Set(Object.values(boardSnapshots).filter(snap=>snap?.item?.repo).map(snap=>snap.item.isSite?new URL(snap.item.url).hostname:snap.item.repo.full_name||snap.item.repo.name)).size;
+  }
+  function rememberCloudBoard(sha, content, legacy=false){
+    try{ localStorage.setItem(CLOUD_BOARD_KEY, JSON.stringify({sha,content,legacy,syncedAt:new Date().toISOString()})); cloudState="saved"; cloudStateMessage=""; }
+    catch(e){ throw new Error("云端操作已完成，但本机同步标记保存失败，请勿清除本机卡片"); }
+  }
+  function showCloudConflict(sha){
+    cloudConflictSha = sha;
+    $("#cloudBoardConflict").hidden = false;
+    if(!cloudBackground) cloudBoardModal.classList.add("show");
+    updateCloudBoardStatus("本机与云端的卡片不同，尚未覆盖任何一份。");
+  }
+  function installCloudBoard(board){
+    // Use a new local revision rather than comparing clocks on different computers.
+    restoreNewerBoard();
+    selectedSet = new Set(board.selected);
+    boardSnapshots = cloneData(board.cards);
+    customOrder = [...board.order]; pinnedList = [...board.pinned]; pinnedSet = new Set(pinnedList);
+    customNames = cloneData(board.names); customSites = cloneData(board.sites); customRepos = cloneData(board.repos);
+    boardBaseline = "";
+    persistBoard();
+    allItems = mergeBoard(allItems.filter(item => !item.isSite).concat(sitesToItems()));
+    renderChips(allItems); applyFilter(); updateAddBadge(); renderRepoSources();
+    if(libModal.classList.contains("show")) renderLibrary();
+  }
+  async function readLegacyCloudBoard(headers){
+    const response = await fetchWithTimeout(PREFS_API + "?ref=main&t=" + Date.now(),{headers,cache:"no-store"},10000);
+    if(response.status === 404) return null;
+    if(!response.ok) throw new Error("读取旧版云端记录失败，本机卡片保持不变");
+    const file = await response.json();
+    if(!file.content) return null;
+    const prefs = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(file.content.replace(/\s/g,"")),c=>c.charCodeAt(0))));
+    if(!Array.isArray(prefs.selected) || !prefs.selected.length) return null;
+    const candidates=[...allItems,...(loadAnyCache()?.items || []),...(EMBED_CATALOG.items || [])];
+    const sites=Array.isArray(prefs.sites)?prefs.sites:[];
+    const board={version:1,selected:[...prefs.selected],cards:{},order:prefs.order || [...prefs.selected],pinned:prefs.pinned || [],names:prefs.names || {},sites,repos:[]};
+    for(const key of board.selected){
+      let item=candidates.find(item=>itemKey(item) === key);
+      if(!item && key.startsWith("site:")){
+        const site=sites.find(site=>"site:"+site.url === key);
+        if(site) item={isSite:true,siteId:site.id,repo:{name:new URL(site.url).hostname},fileName:"",url:site.url,title:site.title||new URL(site.url).hostname,updatedAt:site.addedAt,createdAt:site.addedAt};
+      }
+      if(!item && /^[^/]+\/.+\.html?$/i.test(key) && !key.includes("..")){
+        const parts=key.split("/");
+        const owner=parts.length>2?parts[0]:user, name=parts.length>2?parts[1]:parts[0];
+        const fileName=parts.length>2?parts.slice(2).join("/"):parts.slice(1).join("/");
+        const pagesBase=owner.toLowerCase()===user.toLowerCase()?PAGES_BASE:"https://"+owner+".github.io";
+        const path=(name.toLowerCase() === (owner+".github.io").toLowerCase()?"":encodeURIComponent(name)+"/") + (fileName.toLowerCase()==="index.html"?"":fileName.split("/").map(encodeURIComponent).join("/"));
+        item={repo:{name,full_name:owner+"/"+name,owner:{login:owner},html_url:"https://github.com/"+owner+"/"+name},fileName,url:pagesBase+"/"+path,title:prefs.names?.[key] || fileNameLabel(fileName),updatedAt:prefs.updated,createdAt:prefs.updated};
+      }
+      if(!item) return null; // Never claim a partial legacy selection was restored.
+      board.cards[key]={item:cloneData(item),meta:{}};
+    }
+    return validCloudBoard(board)?board:null;
+  }
+  async function syncCloudBoard(mode="auto"){
+    if(cloudBoardBusy || syncBusy) return false;
+    clearTimeout(cloudTimer);
+    cloudBoardBusy = true;
+    cloudBackground = mode === "background";
+    cloudLastCheck = Date.now();
+    cloudState="busy";
+    let startedContent="";
+    const buttons = [$("#cloudBoardSyncBtn"),$("#cloudBoardDownloadBtn"),$("#cloudBoardUploadBtn")];
+    buttons.forEach(button => button.disabled = true);
+    try{
+      captureBoard();
+      const local = currentBoard(), content = boardContent(local);
+      startedContent=content;
+      const base = readStored(CLOUD_BOARD_KEY, null);
+      const enteredToken = $("#cloudBoardToken").value.trim();
+      const token = enteredToken || getToken();
+      const headers = {Accept:"application/vnd.github+json"};
+      if(token) headers.Authorization = "Bearer " + token;
+      updateCloudBoardStatus("正在读取云端最新卡片…");
+      let response = await fetchWithTimeout(CLOUD_BOARD_API + "?ref=main&t=" + Date.now(), {headers,cache:"no-store"}, 12000);
+      if(token && (response.status===401 || response.status===403)){
+        response=await fetchWithTimeout(CLOUD_BOARD_API + "?ref=main&t=" + Date.now(),{headers:{Accept:"application/vnd.github+json"},cache:"no-store"},12000);
+      }
+      let remote = null, sha = null, legacyCloud=false;
+      if(response.ok){
+        const file = await response.json();
+        if(typeof file.content !== "string" || !file.sha) throw new Error("云端卡片文件格式不正确，已保留本机卡片");
+        const decoded = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(file.content.replace(/\s/g,"")), character => character.charCodeAt(0))));
+        if(decoded.version !== 1 || !validCloudBoard(decoded.board)) throw new Error("云端卡片内容不完整，已保留本机卡片");
+        remote = decoded.board; sha = file.sha;
+      }else if(response.status !== 404){
+        throw new Error(response.status === 401 ? "GitHub 授权已失效，请更新上传授权后重试" : "读取云端卡片失败，已保留本机卡片，请稍后重试");
+      }else{
+        remote = await readLegacyCloudBoard(headers);
+        legacyCloud=!!remote;
+        if(legacyCloud) sha=null;
+      }
+      restoreNewerBoard();
+      if(content !== boardContent(currentBoard())) throw new Error("读取期间本机卡片已有新改动，请重新同步");
+      const remoteContent = remote && boardContent(remote);
+      if(mode === "local" && sha !== cloudConflictSha){ showCloudConflict(sha); updateCloudBoardStatus("云端刚被另一台电脑更新，请重新确认要保留的版本。"); return false; }
+      if(mode === "remote"){
+        if(!remote) throw new Error("云端尚无卡片记录，本机卡片保持不变");
+        installCloudBoard(remote);
+        rememberCloudBoard(sha, remoteContent,legacyCloud);
+      }else if(remoteContent === content && !(legacyCloud && token)){
+        rememberCloudBoard(sha,content,legacyCloud);
+      }else{
+        const localDirty = base ? base.content !== content : local.selected.length > 0 || local.sites.length > 0;
+        const remoteChanged = base ? base.sha !== sha : !!remote;
+        if(mode !== "local" && remote && localDirty && remoteChanged){ showCloudConflict(sha); return false; }
+        if(mode !== "local" && remote && !localDirty && !(legacyCloud && token && remoteContent===content)){
+          installCloudBoard(remote);
+          rememberCloudBoard(sha,remoteContent,legacyCloud);
+        }else{
+          if(!remote && !localDirty && !local.selected.length && !local.sites.length && mode !== "local"){
+            cloudState="pending"; cloudStateMessage=""; return true;
+          }
+          if(!token){
+            if(!cloudBackground) cloudBoardModal.classList.add("show"); $("#cloudBoardAuth").open = true;
+            updateCloudBoardStatus("本机卡片已保存。请先填写 GitHub 上传授权，再点击同步卡片。");
+            return false;
+          }
+          if(!validCloudBoard(local)) throw new Error("本机卡片快照不完整，请刷新后重试，尚未上传");
+          const payload = {version:1,updatedAt:new Date().toISOString(),board:local};
+          const bytes = new TextEncoder().encode(JSON.stringify(payload));
+          let binary = "";
+          for(let i=0;i<bytes.length;i+=8192) binary += String.fromCharCode(...bytes.subarray(i,i+8192));
+          const body = {message:"chore: save shared card selection [skip ci]",branch:"main",content:btoa(binary)};
+          if(sha) body.sha = sha;
+          const saved = await fetchWithTimeout(CLOUD_BOARD_API, {method:"PUT",headers:{...headers,"Content-Type":"application/json"},body:JSON.stringify(body)}, 20000);
+          if(!saved.ok){
+            if(saved.status === 409 || saved.status === 422){ showCloudConflict(sha); throw new Error("云端已变化，尚未覆盖，请重新同步后选择版本"); }
+            if(saved.status === 401 || saved.status === 403 || saved.status === 404) throw new Error("上传授权无效或缺少此仓库 Contents 读写权限，本机卡片已保留");
+            throw new Error("上传失败，本机卡片已保留，请重试");
+          }
+          const result = await saved.json();
+          if(!result.content?.sha) throw new Error("上传响应不完整，请重新同步确认");
+          rememberCloudBoard(result.content.sha,content);
+        }
+      }
+      if(enteredToken){ try{ localStorage.setItem(TOKEN_KEY,enteredToken); }catch(e){} $("#cloudBoardToken").value = ""; }
+      $("#cloudBoardConflict").hidden = true; cloudConflictSha = null;
+      updateCloudBoardStatus();
+      if(!cloudBackground) toastShow("工作台已保存，其他电脑打开即可恢复", "ok");
+      return true;
+    }catch(error){
+      cloudState="error";
+      updateCloudBoardStatus(error.message || "云端连接失败，本机卡片已保留，请重试");
+      if(!cloudBackground) toastShow(error.message || "云端连接失败，本机卡片已保留", "err");
+      return false;
+    }finally{
+      cloudBoardBusy = false; cloudBackground=false; buttons.forEach(button => button.disabled = false);
+      if(cloudState === "busy") cloudState="pending";
+      updateCloudBoardStatus();
+      if(cloudReady && startedContent && startedContent !== boardContent(currentBoard())) scheduleCloudSave();
+    }
+  }
+
+  async function openWorkspace(){
+    await load(false);
+    await syncCloudBoard("background");
+    cloudReady=true;
+    document.documentElement.dataset.workspaceReady="true";
+    updateCloudBoardStatus();
+    scheduleCloudSave();
+  }
+  function resumeCloudBoard(){
+    if(!cloudReady || document.hidden || cloudBoardBusy || syncBusy || !$("#cloudBoardConflict").hidden) return;
+    if(Date.now()-cloudLastCheck > 45000) syncCloudBoard("background");
+  }
+  window.addEventListener("focus", resumeCloudBoard);
+  window.addEventListener("online", ()=>{ if(cloudReady) syncCloudBoard("background"); });
+  document.addEventListener("visibilitychange",resumeCloudBoard);
+  window.addEventListener("beforeunload",event=>{
+    const base=readStored(CLOUD_BOARD_KEY,null);
+    const dirty=base?base.content!==boardContent(currentBoard()):selectedSet.size>0;
+    if(dirty){event.preventDefault();event.returnValue="";}
+  });
+
   // ---- 主流程 ----
   // 手动模式：仅当用户点击「同步」(force=true) 时才联网刷新；
-  // 平时打开只从本机恢复卡片；初始化仅兼容读取原有访问密码，不读取云端卡片。
+  // 日常打开显示本机并恢复云端；只有网页发现需要用户手动触发。
   async function load(force){
     if(syncBusy) return;
     restoreNewerBoard();
@@ -1942,10 +2294,9 @@
           updateAddBadge();
           applyFilter();
         }else{
-          // 本机无数据且非手动同步：提示用户点击「同步」
-          stateBox('<path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/>',
-            "还没有加载数据","点击上方「同步」按钮，从 Git 仓库获取网页列表。加载一次后数据保存在本机，之后打开不再自动联网。", null, null);
-          resultCount.textContent = "";
+          allItems=mergeBoard(EMBED_CATALOG.items || []);
+          metaMap=EMBED_CATALOG.meta || {};
+          ensureSites(); captureBoard(); renderChips(allItems); updateAddBadge(); applyFilter();
         }
         return;
       }
@@ -2036,7 +2387,36 @@
   });
   sortSel.value = readStored(ORDER_KEY + ":sort", "manual");
   sortSel.addEventListener("change", () => { localStorage.setItem(ORDER_KEY + ":sort", JSON.stringify(sortSel.value)); applyFilter(); });
-  refreshBtn.addEventListener("click", ()=> load(true));
+  refreshBtn.addEventListener("click", async ()=>{
+    if(syncBusy || cloudBoardBusy) return;
+    refreshBtn.disabled = true;
+    try{
+      await load(true);
+    }finally{ refreshBtn.disabled = false; }
+  });
+  $("#cloudBoardBtn").addEventListener("click", ()=>{
+    updateCloudBoardStatus();
+    cloudBoardModal.classList.add("show");
+  });
+  $("#cloudBoardCloseBtn").addEventListener("click", ()=>cloudBoardModal.classList.remove("show"));
+  cloudBoardModal.addEventListener("click", event=>{ if(event.target === cloudBoardModal) cloudBoardModal.classList.remove("show"); });
+  $("#cloudBoardSyncBtn").addEventListener("click", ()=>syncCloudBoard());
+  $("#cloudBoardDownloadBtn").addEventListener("click", ()=>syncCloudBoard("remote"));
+  $("#cloudBoardUploadBtn").addEventListener("click", ()=>syncCloudBoard("local"));
+  for(const id of ["savePanel","cloudAlertAction","navCloud"]){
+    $("#"+id).addEventListener("click",()=>{
+      updateCloudBoardStatus(); cloudBoardModal.classList.add("show");
+      if(!getToken()) $("#cloudBoardAuth").open=true;
+    });
+  }
+  $("#navAdd").addEventListener("click",()=>window.__openLib());
+  function setFavoriteView(enabled){
+    favoritesOnly=enabled;
+    $("#navAll").classList.toggle("active",!enabled); $("#navFavorites").classList.toggle("active",enabled);
+    currentCategory="all"; searchInput.value=""; renderChips(allItems); applyFilter();
+  }
+  $("#navAll").addEventListener("click",()=>setFavoriteView(false));
+  $("#navFavorites").addEventListener("click",()=>setFavoriteView(true));
 
   addBtn.addEventListener("click", ()=>{
     renderLibrary();
@@ -2089,7 +2469,7 @@
   });
 
   document.addEventListener("keydown", e=>{
-    if(e.key === "Escape"){ libModal.classList.remove("show"); settingsModal.classList.remove("show"); }
+    if(e.key === "Escape"){ libModal.classList.remove("show"); settingsModal.classList.remove("show"); cloudBoardModal.classList.remove("show"); }
   });
 
   // ---- 登录密码事件 ----
@@ -2102,7 +2482,7 @@
       authMask.classList.remove("show");
       authInput.value = "";
       authError.style.display = "none";
-      load(false);
+      openWorkspace();
     }else{
       authError.style.display = "block";
       authInput.value = "";
@@ -2128,6 +2508,7 @@
   });
 
   updateAddBadge();
+  updateCloudBoardStatus();
 
   // ---- 初始化：先检查密码，再加载内容 ----
   async function initPage(){
@@ -2143,7 +2524,7 @@
       setTimeout(()=> authInput.focus(), 300);
       return;
     }
-    load(false);
+    openWorkspace();
   }
   initPage();
 })();
