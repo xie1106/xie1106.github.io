@@ -515,10 +515,10 @@ html[data-workspace-ready="true"] .workspace-loader{display:none}
   <div class="modal" style="max-width:500px">
     <div class="modal-head"><h3>云端卡片</h3><button class="modal-close" id="cloudBoardCloseBtn" aria-label="关闭">×</button></div>
     <div class="modal-body" style="padding:20px">
-      <p style="font-size:13px;line-height:1.8;margin-bottom:12px">打开工作台时自动恢复云端卡片。连接上传授权后，添加、收藏、重命名和拖动会自动保存，其他电脑打开即可接着用。</p>
+      <p style="font-size:13px;line-height:1.8;margin-bottom:12px">首次打开空白工作台时读取云端。已有卡片与云端不同时暂停替换，由你手动选择。连接上传授权后，改动才会上传到 GitHub；未连接时仅保存在当前浏览器。</p>
       <p id="cloudBoardStatus" role="status" style="font-size:13px;line-height:1.8;margin-bottom:12px"></p>
       <div id="cloudBoardConflict" hidden>
-        <p style="font-size:13px;line-height:1.8;margin-bottom:10px">本机和云端都有不同的改动，请选择保留哪一份。取消不会改动任何一份。</p>
+        <p style="font-size:13px;line-height:1.8;margin-bottom:10px">本机和云端的版本不同，已停止替换。使用云端前会备份当前版本，可在下方“历史恢复”找回。</p>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">
           <button class="btn" id="cloudBoardDownloadBtn">使用云端卡片</button>
           <button class="btn" id="cloudBoardUploadBtn">用本机更新云端</button>
@@ -532,6 +532,13 @@ html[data-workspace-ready="true"] .workspace-loader{display:none}
       </details>
       <p style="font-size:12px;line-height:1.8;color:var(--muted);margin:10px 0">卡片名称和链接会写进公开仓库的独立文件。仓库及卡片链接保持公开可读；这里不会读取或改写访问密码。</p>
       <button class="btn btn-primary" id="cloudBoardSyncBtn">连接并同步</button>
+      <details style="margin-top:18px" id="boardHistory">
+        <summary style="cursor:pointer">历史恢复与导出</summary>
+        <p style="font-size:12px;line-height:1.8;margin:10px 0">保留最近 60 个本机版本。恢复前也会备份当前卡片。浏览器数据全部清除后，本机历史无法找回；跨电脑请确认上传成功。</p>
+        <select id="boardHistorySelect" aria-label="历史卡片版本" style="width:100%;padding:8px;margin-bottom:10px"></select>
+        <button class="btn" id="boardHistoryRestore">恢复所选版本</button>
+        <button class="btn" id="boardExport">导出当前卡片</button>
+      </details>
     </div>
   </div>
 </div>
@@ -585,6 +592,7 @@ html[data-workspace-ready="true"] .workspace-loader{display:none}
   const SITES_KEY = `reporthub:sites:v1:${user}`;        // 自定义网站列表
   const BOARD_KEY = `reporthub:board:v1:${user}`;
   const REPO_SOURCES_KEY = `reporthub:repos:v1:${user}`;
+  const HISTORY_KEY = `reporthub:history:v1:${user}`;
   const CLOUD_BOARD_KEY = `reporthub:cloud-board:v1:${user}`;
   const CLOUD_BOARD_API = `https://api.github.com/repos/${user}/${user}.github.io/contents/_board.json`;
   // A second local database survives a missing/corrupt localStorage board.
@@ -621,6 +629,15 @@ html[data-workspace-ready="true"] .workspace-loader{display:none}
       }
     }catch(e){}
   }
+  let boardHistory = readStored(HISTORY_KEY, []);
+  if(!Array.isArray(boardHistory)) boardHistory=[];
+  try{
+    const backupHistory = boardDatabase && await new Promise(resolve=>{
+      const request=boardDatabase.transaction("boards").objectStore("boards").get(HISTORY_KEY);
+      request.onsuccess=()=>resolve(request.result); request.onerror=()=>resolve(null);
+    });
+    if(Array.isArray(backupHistory)) boardHistory=[...new Map([...backupHistory,...boardHistory].map(entry=>[entry.id,entry])).values()].sort((a,b)=>a.at-b.at).slice(-60);
+  }catch(e){}
   let boardRevision = savedBoard?.revision || 0;
   let boardBaseline = savedBoard ? JSON.stringify(savedBoard) : "";
   const ORDER_KEY = `reporthub:order:v4:${user}`;
@@ -996,9 +1013,8 @@ html[data-workspace-ready="true"] .workspace-loader{display:none}
     return selectedSet.has(itemKey(item)) && snap ? snap.meta || {} : metaMap[item.url] || {};
   }
   function persistBoard(){
-    // A background tab may still have yesterday's empty board in memory.
-    // Adopt the newer saved board before any automatic capture can overwrite it.
-    if(restoreNewerBoard()) return;
+    // Rebase this tab's edits instead of discarding the mutation.
+    restoreNewerBoard();
     const state = {version:1, cards:boardSnapshots,
       selected:[...selectedSet], order:customOrder, pinned:pinnedList,
       names:customNames, sites:customSites, repos:customRepos};
@@ -1007,6 +1023,7 @@ html[data-workspace-ready="true"] .workspace-loader{display:none}
       delete previous.revision;
       if(JSON.stringify(previous) === JSON.stringify(state)) return;
     }
+    if(previous) archiveBoard(previous, "修改前");
     state.revision = Math.max(Date.now(), boardRevision + 1);
     boardRevision = state.revision;
     const serialized = JSON.stringify(state);
@@ -1029,6 +1046,62 @@ html[data-workspace-ready="true"] .workspace-loader{display:none}
     updateCloudBoardStatus();
     scheduleCloudSave();
   }
+  function rebaseBoard(base,local,latest){
+    const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b), result=cloneData(latest);
+    for(const field of ["selected","pinned"]){
+      const before=new Set(base[field]||[]), after=new Set(local[field]||[]), merged=new Set(latest[field]||[]);
+      for(const key of before) if(!after.has(key)) merged.delete(key);
+      for(const key of after) if(!before.has(key)) merged.add(key);
+      result[field]=[...merged];
+    }
+    for(const field of ["cards","names"]){
+      result[field]={...(latest[field]||{})};
+      for(const key of new Set([...Object.keys(base[field]||{}),...Object.keys(local[field]||{})])){
+        if(!same(base[field]?.[key],local[field]?.[key])){
+          if(Object.hasOwn(local[field]||{},key)) result[field][key]=cloneData(local[field][key]);
+          else delete result[field][key];
+        }
+      }
+    }
+    for(const [field,id] of [["sites","url"],["repos","full_name"]]){
+      const before=new Map((base[field]||[]).map(v=>[v[id],v])), after=new Map((local[field]||[]).map(v=>[v[id],v]));
+      const merged=new Map((latest[field]||[]).map(v=>[v[id],v]));
+      for(const key of new Set([...before.keys(),...after.keys()])) if(!same(before.get(key),after.get(key))){
+        if(after.has(key)) merged.set(key,after.get(key)); else merged.delete(key);
+      }
+      result[field]=[...merged.values()];
+    }
+    result.order=[...new Set((same(base.order,local.order)?latest.order:local.order).concat(result.selected))].filter(k=>result.selected.includes(k));
+    result.pinned=result.pinned.filter(k=>result.selected.includes(k));
+    for(const key of Object.keys(result.cards)) if(!result.selected.includes(key)) delete result.cards[key];
+    return result;
+  }
+  function archiveBoard(board,reason){
+    if(!board || !validCloudBoard(board)) return;
+    const content=boardContent(board);
+    if(boardHistory.at(-1)?.content===content) return;
+    const at=Date.now(), entry={id:at+":"+Math.random().toString(36).slice(2),at,reason,content};
+    boardHistory.push(entry); boardHistory=boardHistory.slice(-60);
+    try{localStorage.setItem(HISTORY_KEY,JSON.stringify(boardHistory));}catch(e){warnBoardStorage();}
+    if(boardDatabase) try{
+      const tx=boardDatabase.transaction("boards","readwrite"),store=tx.objectStore("boards"),read=store.get(HISTORY_KEY);
+      const snapshot=cloneData(boardHistory);
+      read.onsuccess=()=>store.put([...new Map([...(read.result||[]),...snapshot].map(e=>[e.id,e])).values()].sort((a,b)=>a.at-b.at).slice(-60),HISTORY_KEY);
+    }catch(e){}
+  }
+  function renderBoardHistory(){
+    const select=$("#boardHistorySelect"); select.replaceChildren();
+    for(const entry of [...boardHistory].reverse()){
+      try{
+        const board=JSON.parse(entry.content), option=document.createElement("option");
+        option.value=entry.id;
+        const titles=board.selected.slice(-3).map(key=>board.names[key]||board.cards[key]?.item?.title||key).join("、");
+        option.textContent=new Date(entry.at).toLocaleString("zh-CN")+" · "+board.selected.length+" 张 · "+titles;
+        select.append(option);
+      }catch(e){}
+    }
+    $("#boardHistoryRestore").disabled=!select.options.length;
+  }
   function warnBoardStorage(){
     if(!boardStorageWarning){
         boardStorageWarning = true;
@@ -1038,14 +1111,17 @@ html[data-workspace-ready="true"] .workspace-loader{display:none}
   function restoreNewerBoard(){
     const latest = readStored(BOARD_KEY, null);
     if(!latest || !Array.isArray(latest.selected) || (latest.revision || 0) <= boardRevision) return false;
-    selectedSet = new Set(latest.selected);
-    boardSnapshots = latest.cards || {};
-    customOrder = latest.order || [];
-    pinnedList = latest.pinned || [];
+    const local=currentBoard(), baseline=boardBaseline && JSON.parse(boardBaseline);
+    const incoming=baseline && boardContent(local)!==boardContent(baseline) ? rebaseBoard(baseline,local,latest) : latest;
+    if(incoming!==latest){ archiveBoard(latest,"另一标签页"); archiveBoard(local,"当前标签页"); }
+    selectedSet = new Set(incoming.selected);
+    boardSnapshots = incoming.cards || {};
+    customOrder = incoming.order || [];
+    pinnedList = incoming.pinned || [];
     pinnedSet = new Set(pinnedList);
-    customNames = latest.names || {};
-    customSites = latest.sites || [];
-    customRepos = latest.repos || [];
+    customNames = incoming.names || {};
+    customSites = incoming.sites || [];
+    customRepos = incoming.repos || [];
     boardRevision = latest.revision;
     boardBaseline = JSON.stringify(latest);
     allItems = mergeBoard(allItems.filter(item => !item.isSite).concat(sitesToItems()));
@@ -1053,6 +1129,7 @@ html[data-workspace-ready="true"] .workspace-loader{display:none}
   }
   function renderSavedBoard(){
     if(!restoreNewerBoard()) return;
+    persistBoard();
     renderChips(allItems); applyFilter(); updateAddBadge();
     if(libModal.classList.contains("show")) renderLibrary();
     updateCloudBoardStatus();
@@ -1062,7 +1139,6 @@ html[data-workspace-ready="true"] .workspace-loader{display:none}
   window.addEventListener("focus", renderSavedBoard);
   document.addEventListener("visibilitychange", () => { if(!document.hidden) renderSavedBoard(); });
   function captureBoard(){
-    restoreNewerBoard();
     for(const item of allItems){
       const key = itemKey(item);
       if(selectedSet.has(key) && !Object.hasOwn(boardSnapshots, key)){
@@ -2086,13 +2162,13 @@ html[data-workspace-ready="true"] .workspace-loader{display:none}
     else if(cloudBoardBusy){ title="正在同步工作台"; detail=cloudStateMessage || "本机卡片已保留，正在核对云端版本"; }
     else if(dirty){ title=getToken()?"改动已保存在本机 · 等待云端保存":"仅本机保存 · 需要连接云端"; detail=getToken()?"停下操作后自动保存到 GitHub":"点击连接一次上传授权，其他电脑才能恢复这些改动"; cloudState="pending"; }
     else if(base?.legacy){ title="已恢复旧版云端卡片"; detail="请确认卡片后连接上传授权，之后的改动才会跨电脑自动保存"; cloudState="pending"; }
-    else if(base){ title="工作台已保存到云端"; detail="其他电脑打开即可恢复 · " + (base.syncedAt?new Date(base.syncedAt).toLocaleString("zh-CN"):"已核对最近记录"); cloudState="saved"; }
+    else if(base){ title=getToken()?"工作台已保存到云端":"已读取云端 · 新改动需要上传授权"; detail=(getToken()?"其他电脑可恢复已上传版本 · ":"当前浏览器未连接上传授权；新增卡片只保存在本机 · ") + (base.syncedAt?new Date(base.syncedAt).toLocaleString("zh-CN"):"已核对最近记录"); cloudState="saved"; }
     else{ title="尚未建立云端工作台"; detail="已有记录会自动恢复；首次添加后请连接上传授权"; cloudState="pending"; }
     $("#cloudBoardBtn").textContent = dirty ? "云端卡片 · 待上传" : "云端卡片";
     $("#cloudBoardStatus").textContent=detail;
     $("#saveTitle").textContent=title; $("#saveDetail").textContent=detail;
     $("#savePanel").dataset.state=cloudState;
-    const warning = conflict || cloudState === "error" || (dirty && !getToken()) || base?.legacy;
+    const warning = conflict || cloudState === "error" || !getToken() || base?.legacy;
     $("#cloudAlert").hidden=!warning; $("#cloudAlertText").textContent=detail;
     $("#metricCards").textContent=selectedSet.size; $("#navAllCount").textContent=selectedSet.size;
     $("#metricFavorites").textContent=[...pinnedSet].filter(key=>selectedSet.has(key)).length;
@@ -2107,11 +2183,12 @@ html[data-workspace-ready="true"] .workspace-loader{display:none}
     cloudConflictSha = sha;
     $("#cloudBoardConflict").hidden = false;
     if(!cloudBackground) cloudBoardModal.classList.add("show");
-    updateCloudBoardStatus("本机与云端的卡片不同，尚未覆盖任何一份。");
+    updateCloudBoardStatus("云端与本机不同，已暂停替换。本机卡片保持原样，请选择保留的版本。");
   }
   function installCloudBoard(board){
     // Use a new local revision rather than comparing clocks on different computers.
     restoreNewerBoard();
+    archiveBoard(currentBoard(), "替换前备份");
     selectedSet = new Set(board.selected);
     boardSnapshots = cloneData(board.cards);
     customOrder = [...board.order]; pinnedList = [...board.pinned]; pinnedSet = new Set(pinnedList);
@@ -2195,6 +2272,7 @@ html[data-workspace-ready="true"] .workspace-loader{display:none}
       const remoteContent = remote && boardContent(remote);
       if(mode === "local" && sha !== cloudConflictSha){ showCloudConflict(sha); updateCloudBoardStatus("云端刚被另一台电脑更新，请重新确认要保留的版本。"); return false; }
       if(mode === "remote"){
+        if(sha !== cloudConflictSha){ showCloudConflict(sha); updateCloudBoardStatus("云端版本已有变化，请重新确认后再恢复。"); return false; }
         if(!remote) throw new Error("云端尚无卡片记录，本机卡片保持不变");
         installCloudBoard(remote);
         rememberCloudBoard(sha, remoteContent,legacyCloud);
@@ -2205,6 +2283,8 @@ html[data-workspace-ready="true"] .workspace-loader{display:none}
         const remoteChanged = base ? base.sha !== sha : !!remote;
         if(mode !== "local" && remote && localDirty && remoteChanged){ showCloudConflict(sha); return false; }
         if(mode !== "local" && remote && !localDirty && !(legacyCloud && token && remoteContent===content)){
+          // Existing cards are never replaced without an explicit version choice.
+          if(local.selected.length || local.sites.length){ showCloudConflict(sha); return false; }
           installCloudBoard(remote);
           rememberCloudBoard(sha,remoteContent,legacyCloud);
         }else{
@@ -2253,6 +2333,21 @@ html[data-workspace-ready="true"] .workspace-loader{display:none}
   }
 
   async function openWorkspace(){
+    // Keep recoverable records from the previous application before any migration.
+    try{
+    const legacyKeys=loadSelected(), legacySites=readStored(SITES_KEY,[]);
+    if(Array.isArray(legacyKeys) && Array.isArray(legacySites)){
+      const candidates=[...Object.values(boardSnapshots).map(s=>s.item),...(loadAnyCache()?.items||[]),...(EMBED_CATALOG.items||[])];
+      const legacy={version:1,cards:{},selected:[],order:readStored(ORDER_KEY,[]),pinned:[],names:readStored(NAMES_KEY,{}),sites:legacySites,repos:[]};
+      for(const key of legacyKeys){
+        let item=candidates.find(item=>item && itemKey(item)===key);
+        const site=legacySites.find(site=>"site:"+site.url===key);
+        if(!item && site) item={isSite:true,siteId:site.id,repo:{name:new URL(site.url).hostname},fileName:"自定义网站",url:site.url,title:site.title||new URL(site.url).hostname};
+        if(item){legacy.selected.push(key);legacy.cards[key]={item:cloneData(item),meta:{}};}
+      }
+      if(legacy.selected.length && boardContent(legacy)!==boardContent(currentBoard())) archiveBoard(legacy,"旧版可恢复卡片");
+    }
+    }catch(e){}
     await load(false);
     await syncCloudBoard("background");
     cloudReady=true;
@@ -2397,6 +2492,23 @@ html[data-workspace-ready="true"] .workspace-loader{display:none}
   $("#cloudBoardBtn").addEventListener("click", ()=>{
     updateCloudBoardStatus();
     cloudBoardModal.classList.add("show");
+  });
+  $("#boardHistory").addEventListener("toggle",()=>{ if($("#boardHistory").open) renderBoardHistory(); });
+  $("#boardHistoryRestore").addEventListener("click",()=>{
+    const entry=boardHistory.find(entry=>entry.id===$("#boardHistorySelect").value);
+    if(!entry) return;
+    try{
+      const board=JSON.parse(entry.content); if(!validCloudBoard(board)) throw Error();
+      installCloudBoard(board); $("#cloudBoardConflict").hidden=true;
+      // Recovery is local until the user explicitly syncs, and may never auto-upload over the cloud.
+      clearTimeout(cloudTimer); showCloudConflict(null);
+      updateCloudBoardStatus("已恢复所选历史到本机。确认卡片后点击同步，再选择是否上传。");
+      renderBoardHistory();
+    }catch(e){toastShow("此历史版本无法恢复", "err");}
+  });
+  $("#boardExport").addEventListener("click",()=>{
+    const url=URL.createObjectURL(new Blob([JSON.stringify({version:1,board:currentBoard()},null,2)],{type:"application/json"}));
+    const link=document.createElement("a");link.href=url;link.download="工作台卡片备份.json";link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   });
   $("#cloudBoardCloseBtn").addEventListener("click", ()=>cloudBoardModal.classList.remove("show"));
   cloudBoardModal.addEventListener("click", event=>{ if(event.target === cloudBoardModal) cloudBoardModal.classList.remove("show"); });
