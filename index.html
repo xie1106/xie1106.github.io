@@ -361,6 +361,7 @@
   .search{background:#fff;min-width:170px;max-width:440px;padding:11px 13px}
   .tool-group{margin-left:auto}.btn{font-weight:500;background:#fff}.btn-primary{background:var(--accent);color:#fff}
   #addBtn{order:-1;background:var(--accent);border-color:var(--accent);color:#fff;padding:10px 14px}
+  #refreshBtn,.repo-add,#libAddAllBtn,#libClearBtn,#lastSync,#addCount{display:none!important}
   #cloudBoardBtn{display:none}.chips{margin-top:5px;gap:8px}.chip{background:transparent;border-color:transparent;border-radius:7px;padding:6px 10px;font-weight:500}
   .chip.active{background:#e7efec;color:var(--accent-dark);border-color:transparent}.chip.active .count{background:#d6e6df}
   .main{max-width:1356px;padding:22px 38px 60px}.board-hint{font-size:11px;justify-content:space-between;color:var(--muted-2);margin-bottom:18px}
@@ -401,7 +402,7 @@ html[data-workspace-ready="true"] .workspace-loader{display:none}
     <div>
       <div class="eyebrow">YOUR DAILY SPACE</div>
       <h1>我的网页工作台</h1>
-      <div class="sub">把常用网页留在手边，每次打开接着用。<br>仓库 <code id="userTag">xie1106</code> · 打开恢复云端，改动自动保存</div>
+      <div class="sub">把常用网页留在手边，每次打开接着用。<br>工作台 <code id="userTag">xie1106</code> · 手动添加网页，卡片跨电脑同步</div>
     </div>
     <button class="save-panel" id="savePanel" data-state="busy" title="查看保存状态与云端恢复">
       <span class="save-dot"></span><span><span class="save-title" id="saveTitle">正在恢复工作台</span><span class="save-detail" id="saveDetail">先显示本机卡片，再核对云端记录</span></span><span style="margin-left:auto;color:var(--muted)">↗</span>
@@ -459,7 +460,7 @@ html[data-workspace-ready="true"] .workspace-loader{display:none}
 <div class="modal-mask" id="libModal" role="dialog" aria-modal="true" aria-labelledby="libraryTitle">
   <div class="modal" style="max-width:560px">
     <div class="modal-head">
-      <h3 id="libraryTitle">卡片库 · 从 Git 仓库内容中选择</h3>
+      <h3 id="libraryTitle">手动添加网页</h3>
       <button class="modal-close" id="libCloseBtn">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
       </button>
@@ -467,7 +468,7 @@ html[data-workspace-ready="true"] .workspace-loader{display:none}
     <div class="lib-tools">
       <div class="search" style="flex:1;min-width:150px;padding:7px 10px">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
-        <input id="libSearch" type="text" placeholder="搜索标题、仓库、文件名…">
+        <input id="libSearch" type="text" placeholder="搜索手动添加的网页…">
       </div>
       <button class="btn" id="libAddAllBtn" title="添加当前同步到的全部网页">全部添加</button>
       <button class="btn" id="libClearBtn" title="清空已选卡片">清空选择</button>
@@ -484,7 +485,7 @@ html[data-workspace-ready="true"] .workspace-loader{display:none}
       <input id="siteTitle" class="inp-title" type="text" placeholder="标题（留空自动抓取）" maxlength="60" autocomplete="off">
       <button class="btn btn-primary" id="siteAddBtn" style="background:var(--accent);color:#fff;border:none">添加网站</button>
     </div>
-    <p class="lib-hint" style="margin:12px 22px 0">同步只更新待选库。已添加卡片的标题、链接、顺序和置顶保持不变；拖动卡片可调整位置。</p>
+    <p class="lib-hint" style="margin:12px 22px 0">输入网页地址直接生成卡片；标题可手填或自动读取。手动网页卡片可跨电脑同步，不再读取 Git 仓库网页。</p>
     <div class="modal-body" id="libBody"></div>
   </div>
 </div>
@@ -970,14 +971,19 @@ html[data-workspace-ready="true"] .workspace-loader{display:none}
     siteUrlInput.value = "";
     siteTitleInput.value = "";
     saveCustomSites();
-    toastShow("已添加网站，点击列表中的「添加」加入主页", "ok");
+    selectedSet.add("site:"+url); captureBoard();
+    renderChips(allItems); applyFilter(); updateAddBadge();
+    if(libModal.classList.contains("show")) renderLibrary();
+    toastShow("已添加网页，正在保存", "ok");
     // 异步尝试抓取页面标题（多数网站跨域受限，失败则保持域名显示）
     if(!title){
       fetchPageMeta(url).then(m=>{
         if(m && (m.title || m.h1)){
           const s = customSites.find(x => x.id === site.id);
           if(s && !s.title){
-            s.title = (m.h1 || m.title).slice(0, 60);
+            s.title = (m.title || m.h1).slice(0, 60);
+            const snapshot=boardSnapshots["site:"+url];
+            if(snapshot){snapshot.item.title=s.title;snapshot.meta=cloneData(m);}
             saveCustomSites();
           }
         }
@@ -1112,7 +1118,7 @@ html[data-workspace-ready="true"] .workspace-loader{display:none}
     const latest = readStored(BOARD_KEY, null);
     if(!latest || !Array.isArray(latest.selected) || (latest.revision || 0) <= boardRevision) return false;
     const local=currentBoard(), baseline=boardBaseline && JSON.parse(boardBaseline);
-    const incoming=baseline && boardContent(local)!==boardContent(baseline) ? rebaseBoard(baseline,local,latest) : latest;
+    const incoming=manualBoard(baseline && boardContent(local)!==boardContent(baseline) ? rebaseBoard(baseline,local,latest) : latest);
     if(incoming!==latest){ archiveBoard(latest,"另一标签页"); archiveBoard(local,"当前标签页"); }
     selectedSet = new Set(incoming.selected);
     boardSnapshots = incoming.cards || {};
@@ -1152,6 +1158,7 @@ html[data-workspace-ready="true"] .workspace-loader{display:none}
     persistBoard();
   }
   function mergeBoard(catalog){
+    catalog=catalog.filter(item=>item.isSite);
     const merged = new Map(catalog.map(repairLegacyLink).filter(item => selectedSet.has(itemKey(item)) || item.isSite || !isSourceFile(item)).map(item => [itemKey(item), item]));
     for(const [key, snap] of Object.entries(boardSnapshots)){
       if(selectedSet.has(key) && snap && snap.item){
@@ -1390,7 +1397,8 @@ html[data-workspace-ready="true"] .workspace-loader{display:none}
       toastShow("已停止同步该来源，已添加卡片保持不变", "ok");
     }));
   }
-  async function addRepository(){
+  async function addRepository(){ return;
+
     if(syncBusy) return;
     const input = document.querySelector("#repoUrl"), status = document.querySelector("#repoStatus");
     let fullName;
@@ -1548,7 +1556,7 @@ html[data-workspace-ready="true"] .workspace-loader{display:none}
       if(selectedSet.size === 0){
         stateBox('<circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/>',
           `欢迎回到你的工作台`,
-          `我们会自动恢复云端保存的卡片。如果是第一次使用，可以从网页库挑选，也可以直接添加仓库或网站。`,null,null);
+          `手动输入网页地址即可添加卡片。连接云端后，可在其他电脑恢复你保存的网页。`,null,null);
         grid.querySelector(".state-box").insertAdjacentHTML("beforeend",'<div class="state-actions"><button class="btn btn-primary" id="emptyAddBtn">＋ 添加常用网页</button><button class="btn" id="emptyRestoreBtn">恢复云端记录</button></div>');
         $("#emptyAddBtn").addEventListener("click",()=>window.__openLib());
         $("#emptyRestoreBtn").addEventListener("click",()=>syncCloudBoard());
@@ -1960,7 +1968,7 @@ html[data-workspace-ready="true"] .workspace-loader{display:none}
   function renderLibrary(){
     renderRepoSources();
     if(!allItems.length){
-      libBody.innerHTML = `<div class="empty">卡片库为空，请点击工具栏「同步」按钮拉取 Git 仓库内容</div>`;
+      libBody.innerHTML = `<div class="empty">还没有手动网页，请在上方输入网址添加。</div>`;
       return;
     }
     const q = (libSearch.value || "").trim().toLowerCase();
@@ -2185,7 +2193,19 @@ html[data-workspace-ready="true"] .workspace-loader{display:none}
     if(!cloudBackground) cloudBoardModal.classList.add("show");
     updateCloudBoardStatus("云端与本机不同，已暂停替换。本机卡片保持原样，请选择保留的版本。");
   }
+  function manualBoard(board){
+    const result=cloneData(board);
+    result.selected=(result.selected||[]).filter(key=>key.startsWith("site:") && result.cards?.[key]?.item?.isSite);
+    const selected=new Set(result.selected);
+    result.cards=Object.fromEntries(Object.entries(result.cards||{}).filter(([key])=>selected.has(key)));
+    result.order=(result.order||[]).filter(key=>selected.has(key));
+    result.pinned=(result.pinned||[]).filter(key=>selected.has(key));
+    result.names=Object.fromEntries(Object.entries(result.names||{}).filter(([key])=>key.startsWith("site:")));
+    result.repos=[];
+    return result;
+  }
   function installCloudBoard(board){
+    board=manualBoard(board);
     // Use a new local revision rather than comparing clocks on different computers.
     restoreNewerBoard();
     archiveBoard(currentBoard(), "替换前备份");
@@ -2259,7 +2279,7 @@ html[data-workspace-ready="true"] .workspace-loader{display:none}
         if(typeof file.content !== "string" || !file.sha) throw new Error("云端卡片文件格式不正确，已保留本机卡片");
         const decoded = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(file.content.replace(/\s/g,"")), character => character.charCodeAt(0))));
         if(decoded.version !== 1 || !validCloudBoard(decoded.board)) throw new Error("云端卡片内容不完整，已保留本机卡片");
-        remote = decoded.board; sha = file.sha;
+        remote = manualBoard(decoded.board); sha = file.sha;
       }else if(response.status !== 404){
         throw new Error(response.status === 401 ? "GitHub 授权已失效，请更新上传授权后重试" : "读取云端卡片失败，已保留本机卡片，请稍后重试");
       }else{
@@ -2333,6 +2353,11 @@ html[data-workspace-ready="true"] .workspace-loader{display:none}
   }
 
   async function openWorkspace(){
+    const previous=currentBoard(), migrated=manualBoard(previous);
+    if(boardContent(previous)!==boardContent(migrated)){
+      archiveBoard(previous,"移除仓库卡片前备份");
+      installCloudBoard(migrated);
+    }
     // Keep recoverable records from the previous application before any migration.
     try{
     const legacyKeys=loadSelected(), legacySites=readStored(SITES_KEY,[]);
@@ -2372,6 +2397,7 @@ html[data-workspace-ready="true"] .workspace-loader{display:none}
   // 手动模式：仅当用户点击「同步」(force=true) 时才联网刷新；
   // 日常打开显示本机并恢复云端；只有网页发现需要用户手动触发。
   async function load(force){
+    if(force) return;
     if(syncBusy) return;
     restoreNewerBoard();
     setSyncBusy(true);
@@ -2415,7 +2441,8 @@ html[data-workspace-ready="true"] .workspace-loader{display:none}
     }
   }
 
-  async function refresh(announce){
+  async function refresh(announce){ return;
+
     try{
       const repos = await fetchRepos();
       if(usedReposCache && announce) toastShow("API 限流，仓库列表来自缓存快照", "err");
