@@ -406,6 +406,25 @@ body{padding-left:0}
  .workspace-loader{top:8px;right:16px}.modal{max-height:90dvh}.lib-add{flex-wrap:wrap}
 }
 @media(max-width:360px){.header-inner h1{font-size:18px}.header-actions{gap:3px}#saveTitle{max-width:65px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+
+.card-title-edit{display:block;width:100%;text-align:left;color:inherit;font:inherit;line-height:inherit;cursor:text;overflow-wrap:anywhere}
+.card-title-edit:hover{color:var(--accent)}
+.card-title-edit:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:3px}
+@media(max-width:600px){
+ .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .card{display:flex;flex-direction:column;min-height:140px;padding:14px 12px 11px;gap:10px;border-radius:14px}
+ .card-title{font-size:15px;line-height:1.5;flex:1;padding:0 22px 3px 0;min-width:0}
+ .card-title-edit{-webkit-touch-callout:none}
+ .card-actions{position:absolute;top:8px;right:7px;display:flex;height:28px;margin:0}
+ .card-actions .card-pin{width:28px;height:28px;background:transparent;color:#9ba9a3;border-radius:50%}
+ .card-actions .card-pin.pinned{color:#b48724;background:#fff5d9}
+ .card-foot{display:block;padding:0;margin:0;border:0}
+ .card-foot .btn-primary{width:100%;padding:7px 5px;min-height:32px;font-size:11px;border-radius:8px}
+ .card-edit-input{font-size:16px;padding:3px;min-width:0}
+ .card-confirm{padding:12px 7px;gap:8px}.card-confirm p{font-size:12px;text-align:center}
+ .card-confirm .actions{gap:6px}.card-confirm svg{display:none}.card-confirm p{overflow-wrap:anywhere}
+ .card-confirm .btn-cancel,.card-confirm .btn-danger{font-size:11px;padding:7px 9px}
+}
 </style>
 </head>
 <body>
@@ -1488,24 +1507,15 @@ body{padding-left:0}
       const isIndex = it.fileName === "index.html" || it.fileName === "index.htm";
       return `<article tabindex="0" aria-label="${escapeHtml(shortTitle)}，Alt 加方向键移动" class="card ${isPinned?'pinned':''} card-enter" style="animation-delay:${delay}ms" data-key="${escapeHtml(key)}">
         <div class="card-actions">
-          ${isSourceFile(it) ? "" : `<button class="card-fetch" data-fetch-title="${escapeHtml(key)}" title="抓取网页标题" aria-label="抓取网页标题" ${titleFetches.has(key) ? 'disabled aria-busy="true"' : ''}>
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7V4h16v3M12 4v16M8 20h8"/></svg>
-          </button>`}
           <button class="card-pin ${isPinned?'pinned':''}" data-pin="${escapeHtml(key)}" title="${isPinned?'取消置顶':'置顶'}">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="${isPinned?'currentColor':'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2 7h7l-5.5 4 2 7-5.5-4-5.5 4 2-7L3 9h7z"/></svg>
-          </button>
-          <button class="card-edit" data-edit="${escapeHtml(key)}" data-default="${escapeHtml(defaultTitle)}" title="重命名">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-          </button>
-          <button class="card-del" data-del="${escapeHtml(key)}" title="删除">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
           </button>
         </div>
         <div class="card-head">
           <span class="badge ${cat.key}"><span class="dot"></span>${cat.label}</span>
           <span class="card-date" title="更新于 ${fmtDate(it.updatedAt)}">${relativeTime(it.updatedAt)}</span>
         </div>
-        <div class="card-title"><a href="${escapeHtml(it.url)}" target="_blank" rel="noopener">${escapeHtml(shortTitle)}</a></div>
+        <div class="card-title"><button class="card-title-edit" data-edit="${escapeHtml(key)}" data-default="${escapeHtml(defaultTitle)}" title="点击修改标题">${escapeHtml(shortTitle)}</button></div>
         ${it.sourceOnly ? '<div class="card-desc">未确认发布为网页，打开仓库源文件</div>' : ''}
         <div class="card-desc card-time">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
@@ -1554,6 +1564,7 @@ body{padding-left:0}
     grid.querySelectorAll("[data-edit]").forEach(btn=>{
       btn.addEventListener("click", e=>{
         e.stopPropagation();
+        if(Date.now() < (btn.closest(".card")._ignoreTitleUntil || 0)) return;
         const key = btn.dataset.edit;
         const defaultTitle = btn.dataset.default;
         const card = btn.closest(".card");
@@ -1629,6 +1640,23 @@ body{padding-left:0}
   function attachDragEvents(){
     grid.querySelectorAll(".card").forEach(card=>{
       card.addEventListener("pointerdown", onPointerDown);
+      let holdTimer=null, holdStart=null;
+      const cancelHold=()=>{clearTimeout(holdTimer);holdTimer=null;holdStart=null;card.classList.remove("holding");};
+      card.addEventListener("pointerdown",e=>{
+        if(e.button!==0 || e.target.closest("a,input,textarea,select,.card-confirm,.card-pin")) return;
+        cancelHold(); holdStart={x:e.clientX,y:e.clientY,id:e.pointerId};
+        holdTimer=setTimeout(()=>{
+          if(!holdStart) return;
+          card._ignoreTitleUntil=Date.now()+1000;
+          if(dragState) cleanupDrag();
+          cancelHold();
+          if(navigator.vibrate) navigator.vibrate(25);
+          showDeleteConfirm(card.dataset.key,card);
+        },650);
+      });
+      card.addEventListener("pointermove",e=>{if(holdStart && Math.hypot(e.clientX-holdStart.x,e.clientY-holdStart.y)>10)cancelHold();});
+      for(const event of ["pointerup","pointercancel","pointerleave"])card.addEventListener(event,cancelHold);
+      card.addEventListener("contextmenu",e=>{if(!e.target.closest("a,input"))e.preventDefault();});
       card.addEventListener("keydown", event => {
         if(!event.altKey || !["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(event.key) || event.target !== card) return;
         const cards = [...grid.querySelectorAll(".card")];
@@ -1645,7 +1673,7 @@ body{padding-left:0}
   }
 
   function onPointerDown(e){
-    if(e.button !== 0 || e.target.closest("button, a, input, textarea, select, .card-confirm")) return;
+    if(e.pointerType === "touch" || e.button !== 0 || e.target.closest("button, a, input, textarea, select, .card-confirm")) return;
     if(dragState) return;
     const card = e.currentTarget;
     const rect = card.getBoundingClientRect();
@@ -1840,11 +1868,13 @@ body{padding-left:0}
 
   // ---- 移除卡片确认（取消选择，卡片保留在卡片库中）----
   function showDeleteConfirm(key, cardEl){
+    if(cardEl.querySelector(".card-confirm")) return;
+    const label=cardEl.querySelector(".card-title")?.textContent.trim() || "此网页";
     const overlay = document.createElement("div");
     overlay.className = "card-confirm";
     overlay.innerHTML = `
       <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#f43f5e" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>
-      <p>确定要移除「${escapeHtml(key)}」卡片吗？<br>移除后可随时在「添加卡片」中重新添加。</p>
+      <p>删除「${escapeHtml(label)}」？</p>
       <div class="actions">
         <button class="btn-cancel">取消</button>
         <button class="btn-danger">确认移除</button>
