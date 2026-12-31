@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-31T03:11:00.482Z",
+  "updatedAt": "2026-12-31T03:29:05.437Z",
   "board": {
     "version": 1,
     "cards": {
@@ -23,17 +23,173 @@
           "siteId": "smyaz5gfk"
         },
         "meta": {}
+      },
+      "site:https://xie1106.github.io/defect-collect/%E5%AE%9A%E5%88%B6%E5%BA%93%E5%AD%98%E7%9B%91%E6%8E%A7.html": {
+        "item": {
+          "repo": {
+            "name": "xie1106.github.io/defect-collect/%E5%AE%9A%E5%88%B6%E5%BA%93%E5%AD%98%E7%9B%91%E6%8E%A7.html",
+            "description": "",
+            "html_url": "",
+            "updated_at": "2026-12-31T03:21:19.042Z",
+            "created_at": "2026-12-31T03:21:19.042Z"
+          },
+          "fileName": "自定义网站",
+          "url": "https://xie1106.github.io/defect-collect/%E5%AE%9A%E5%88%B6%E5%BA%93%E5%AD%98%E7%9B%91%E6%8E%A7.html",
+          "title": "定制类目库存监控",
+          "desc": "",
+          "updatedAt": "2026-12-31T03:21:19.042Z",
+          "createdAt": "2026-12-31T03:21:19.042Z",
+          "isSite": true,
+          "siteId": "smyazyqwy"
+        },
+        "meta": {
+          "title": "定制类目库存监控"
+        }
+      },
+      "site:https://xie1106.github.io/defect-collect/%E6%AC%A1%E5%93%81%E6%94%B6%E9%9B%86.html": {
+        "item": {
+          "repo": {
+            "name": "xie1106.github.io/defect-collect/%E6%AC%A1%E5%93%81%E6%94%B6%E9%9B%86.html",
+            "description": "",
+            "html_url": "",
+            "updated_at": "2026-12-31T03:22:07.441Z",
+            "created_at": "2026-12-31T03:22:07.441Z"
+          },
+          "fileName": "自定义网站",
+          "url": "https://xie1106.github.io/defect-collect/%E6%AC%A1%E5%93%81%E6%94%B6%E9%9B%86.html",
+          "title": "次品照片收集系统",
+          "desc": "",
+          "updatedAt": "2026-12-31T03:22:07.441Z",
+          "createdAt": "2026-12-31T03:22:07.441Z",
+          "isSite": true,
+          "siteId": "smyazzs9d"
+        },
+        "meta": {
+          "title": "次品照片收集系统"
+        }
+      },
+      "site:https://xie1106.github.io/warehouse-schedule/%E6%94%B9%E6%A0%87%E8%AE%A1%E4%BB%B6.html": {
+        "item": {
+          "repo": {
+            "name": "xie1106.github.io/warehouse-schedule/%E6%94%B9%E6%A0%87%E8%AE%A1%E4%BB%B6.html",
+            "description": "",
+            "html_url": "",
+            "updated_at": "2026-12-31T03:22:24.890Z",
+            "created_at": "2026-12-31T03:22:24.890Z"
+          },
+          "fileName": "自定义网站",
+          "url": "https://xie1106.github.io/warehouse-schedule/%E6%94%B9%E6%A0%87%E8%AE%A1%E4%BB%B6.html",
+          "title": "改标计时&计件统计系统",
+          "desc": "",
+          "updatedAt": "2026-12-31T03:22:24.890Z",
+          "createdAt": "2026-12-31T03:22:24.890Z",
+          "isSite": true,
+          "siteId": "smyb005q2"
+        },
+        "meta": {
+          "title": "改标计时&计件统计系统"
+        }
+      },
+      "site:https://xie1106.github.io/warehouse-schedule/": {
+        "item": {
+          "repo": {
+            "name": "xie1106.github.io/warehouse-schedule",
+            "description": "",
+            "html_url": "",
+            "updated_at": "2026-12-31T03:22:36.769Z",
+            "created_at": "2026-12-31T03:22:36.769Z"
+          },
+          "fileName": "自定义网站",
+          "url": "https://xie1106.github.io/warehouse-schedule/",
+          "title": "排班系统",
+          "desc": "",
+          "updatedAt": "2026-12-31T03:22:36.769Z",
+          "createdAt": "2026-12-31T03:22:36.769Z",
+          "isSite": true,
+          "siteId": "smyb00ew1"
+        },
+        "meta": {
+          "title": "排班系统"
+        }
+      },
+      "site:https://xie1106.github.io/subcrew-cards/": {
+        "item": {
+          "repo": {
+            "name": "xie1106.github.io/subcrew-cards",
+            "description": "",
+            "html_url": "",
+            "updated_at": "2026-12-31T03:22:47.841Z",
+            "created_at": "2026-12-31T03:22:47.841Z"
+          },
+          "fileName": "自定义网站",
+          "url": "https://xie1106.github.io/subcrew-cards/",
+          "title": "加工设计制单",
+          "desc": "",
+          "updatedAt": "2026-12-31T03:22:47.841Z",
+          "createdAt": "2026-12-31T03:22:47.841Z",
+          "isSite": true,
+          "siteId": "smyb00nfl"
+        },
+        "meta": {
+          "title": "加工设计制单",
+          "h1": ""
+        }
+      },
+      "site:https://xie1106.github.io/warehouse-schedule/%E4%BB%93%E5%BA%93%E7%83%AD%E5%8A%9B%E5%9B%BE.html": {
+        "item": {
+          "repo": {
+            "name": "xie1106.github.io/warehouse-schedule/%E4%BB%93%E5%BA%93%E7%83%AD%E5%8A%9B%E5%9B%BE.html",
+            "description": "",
+            "html_url": "",
+            "updated_at": "2026-12-31T03:23:01.033Z",
+            "created_at": "2026-12-31T03:23:01.033Z"
+          },
+          "fileName": "自定义网站",
+          "url": "https://xie1106.github.io/warehouse-schedule/%E4%BB%93%E5%BA%93%E7%83%AD%E5%8A%9B%E5%9B%BE.html",
+          "title": "仓库库位热力图",
+          "desc": "",
+          "updatedAt": "2026-12-31T03:23:01.033Z",
+          "createdAt": "2026-12-31T03:23:01.033Z",
+          "isSite": true,
+          "siteId": "smyb00xm1"
+        },
+        "meta": {
+          "title": "仓库库位热力图"
+        }
       }
     },
     "selected": [
-      "site:https://xie1106.github.io/warehouse-replenishment/"
+      "site:https://xie1106.github.io/warehouse-replenishment/",
+      "site:https://xie1106.github.io/defect-collect/%E5%AE%9A%E5%88%B6%E5%BA%93%E5%AD%98%E7%9B%91%E6%8E%A7.html",
+      "site:https://xie1106.github.io/defect-collect/%E6%AC%A1%E5%93%81%E6%94%B6%E9%9B%86.html",
+      "site:https://xie1106.github.io/warehouse-schedule/%E6%94%B9%E6%A0%87%E8%AE%A1%E4%BB%B6.html",
+      "site:https://xie1106.github.io/warehouse-schedule/",
+      "site:https://xie1106.github.io/subcrew-cards/",
+      "site:https://xie1106.github.io/warehouse-schedule/%E4%BB%93%E5%BA%93%E7%83%AD%E5%8A%9B%E5%9B%BE.html"
     ],
     "order": [
-      "site:https://xie1106.github.io/warehouse-replenishment/"
+      "site:https://xie1106.github.io/warehouse-schedule/",
+      "site:https://xie1106.github.io/warehouse-replenishment/",
+      "site:https://xie1106.github.io/defect-collect/%E5%AE%9A%E5%88%B6%E5%BA%93%E5%AD%98%E7%9B%91%E6%8E%A7.html",
+      "site:https://xie1106.github.io/defect-collect/%E6%AC%A1%E5%93%81%E6%94%B6%E9%9B%86.html",
+      "site:https://xie1106.github.io/warehouse-schedule/%E6%94%B9%E6%A0%87%E8%AE%A1%E4%BB%B6.html",
+      "site:https://xie1106.github.io/subcrew-cards/",
+      "site:https://xie1106.github.io/warehouse-schedule/%E4%BB%93%E5%BA%93%E7%83%AD%E5%8A%9B%E5%9B%BE.html"
     ],
-    "pinned": [],
+    "pinned": [
+      "site:https://xie1106.github.io/warehouse-schedule/",
+      "site:https://xie1106.github.io/warehouse-schedule/%E4%BB%93%E5%BA%93%E7%83%AD%E5%8A%9B%E5%9B%BE.html",
+      "site:https://xie1106.github.io/warehouse-replenishment/",
+      "site:https://xie1106.github.io/defect-collect/%E5%AE%9A%E5%88%B6%E5%BA%93%E5%AD%98%E7%9B%91%E6%8E%A7.html",
+      "site:https://xie1106.github.io/defect-collect/%E6%AC%A1%E5%93%81%E6%94%B6%E9%9B%86.html",
+      "site:https://xie1106.github.io/warehouse-schedule/%E6%94%B9%E6%A0%87%E8%AE%A1%E4%BB%B6.html",
+      "site:https://xie1106.github.io/subcrew-cards/"
+    ],
     "names": {
-      "site:https://xie1106.github.io/warehouse-replenishment/": "补货系统"
+      "site:https://xie1106.github.io/warehouse-replenishment/": "补货系统",
+      "site:https://xie1106.github.io/subcrew-cards/": "压膜改标设计制单图",
+      "site:https://xie1106.github.io/defect-collect/%E6%AC%A1%E5%93%81%E6%94%B6%E9%9B%86.html": "市场货次品图片收集系统",
+      "site:https://xie1106.github.io/warehouse-schedule/%E6%94%B9%E6%A0%87%E8%AE%A1%E4%BB%B6.html": "生产部改标统计系统"
     },
     "sites": [
       {
@@ -43,12 +199,43 @@
         "addedAt": "2026-12-31T02:58:32.432Z"
       },
       {
-        "id": "smyazan2p",
-        "url": "https://xie1106.github.io/",
-        "title": "我的网页工作台",
-        "addedAt": "2026-12-31T03:02:34.321Z"
+        "id": "smyazyqwy",
+        "url": "https://xie1106.github.io/defect-collect/%E5%AE%9A%E5%88%B6%E5%BA%93%E5%AD%98%E7%9B%91%E6%8E%A7.html",
+        "title": "定制类目库存监控",
+        "addedAt": "2026-12-31T03:21:19.042Z"
+      },
+      {
+        "id": "smyazzs9d",
+        "url": "https://xie1106.github.io/defect-collect/%E6%AC%A1%E5%93%81%E6%94%B6%E9%9B%86.html",
+        "title": "次品照片收集系统",
+        "addedAt": "2026-12-31T03:22:07.441Z"
+      },
+      {
+        "id": "smyb005q2",
+        "url": "https://xie1106.github.io/warehouse-schedule/%E6%94%B9%E6%A0%87%E8%AE%A1%E4%BB%B6.html",
+        "title": "改标计时&计件统计系统",
+        "addedAt": "2026-12-31T03:22:24.890Z"
+      },
+      {
+        "id": "smyb00ew1",
+        "url": "https://xie1106.github.io/warehouse-schedule/",
+        "title": "排班系统",
+        "addedAt": "2026-12-31T03:22:36.769Z"
+      },
+      {
+        "id": "smyb00nfl",
+        "url": "https://xie1106.github.io/subcrew-cards/",
+        "title": "加工设计制单",
+        "addedAt": "2026-12-31T03:22:47.841Z"
+      },
+      {
+        "id": "smyb00xm1",
+        "url": "https://xie1106.github.io/warehouse-schedule/%E4%BB%93%E5%BA%93%E7%83%AD%E5%8A%9B%E5%9B%BE.html",
+        "title": "仓库库位热力图",
+        "addedAt": "2026-12-31T03:23:01.033Z"
       }
     ],
-    "repos": []
+    "repos": [],
+    "revision": 1798687544020
   }
 }
