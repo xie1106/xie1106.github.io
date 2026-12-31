@@ -2232,9 +2232,22 @@ body{padding-left:0}
       const headers = {Accept:"application/vnd.github+json"};
       if(token) headers.Authorization = "Bearer " + token;
       updateCloudBoardStatus("正在读取云端最新卡片…");
-      let response = await fetchWithTimeout(CLOUD_BOARD_API + "?ref=main&t=" + Date.now(), {headers,cache:"no-store"}, 12000);
-      if(token && (response.status===401 || response.status===403)){
-        response=await fetchWithTimeout(CLOUD_BOARD_API + "?ref=main&t=" + Date.now(),{headers:{Accept:"application/vnd.github+json"},cache:"no-store"},12000);
+      let response, publicRead=false;
+      try{
+        response = await fetchWithTimeout(CLOUD_BOARD_API + "?ref=main&t=" + Date.now(), {headers,cache:"no-store"}, 5000);
+      }catch(e){}
+      if(token && response && (response.status===401 || response.status===403)){
+        try{response=await fetchWithTimeout(CLOUD_BOARD_API + "?ref=main&t=" + Date.now(),{headers:{Accept:"application/vnd.github+json"},cache:"no-store"},5000);}catch(e){response=null;}
+      }
+      if(!response || (!response.ok && response.status!==404)){
+        // A phone that can load this website can read its published card file too.
+        const published=await fetchWithTimeout("/_board.json?latest="+Date.now(),{cache:"no-store"},8000);
+        if(!published.ok) throw new Error("读取卡片失败，请检查网络后重试；本机卡片已保留");
+        const payload=await published.json();
+        if(payload.version!==1 || !validCloudBoard(payload.board)) throw new Error("公开卡片数据不完整，本机卡片已保留");
+        publicRead=true;
+        const file={sha:"published:"+payload.updatedAt,content:btoa(unescape(encodeURIComponent(JSON.stringify(payload))))};
+        response={ok:true,json:async()=>file};
       }
       let remote = null, sha = null, legacyCloud=false;
       if(response.ok){
@@ -2264,7 +2277,28 @@ body{padding-left:0}
       }else{
         const localDirty = base ? base.content !== content : local.selected.length > 0 || local.sites.length > 0;
         const remoteChanged = base ? base.sha !== sha : !!remote;
-        if(mode !== "local" && remote && localDirty && remoteChanged){ showCloudConflict(sha); return false; }
+        if(mode !== "local" && remote && localDirty && remoteChanged){
+          let baseline=null;try{baseline=base && JSON.parse(base.content);}catch(e){}
+          // New cloud cards may be appended without changing any existing local choice.
+          if(baseline && validCloudBoard(baseline)){
+            const known=new Set([...baseline.selected,...(baseline.sites||[]).map(site=>"site:"+site.url)]);
+            const added=remote.selected.filter(key=>!known.has(key) && !local.selected.includes(key) && !local.sites.some(site=>"site:"+site.url===key));
+            if(added.length){
+              const merged=cloneData(local);
+              for(const key of added){
+                merged.selected.push(key);merged.order.push(key);merged.cards[key]=cloneData(remote.cards[key]);
+                if(remote.names[key])merged.names[key]=remote.names[key];
+                if(remote.pinned.includes(key))merged.pinned.push(key);
+                const site=remote.sites.find(site=>"site:"+site.url===key);if(site)merged.sites.push(cloneData(site));
+              }
+              installCloudBoard(merged);
+              rememberCloudBoard(sha,remoteContent,legacyCloud);
+              if(boardContent(currentBoard())===remoteContent){$("#cloudBoardConflict").hidden=true;cloudConflictSha=null;return true;}
+              showCloudConflict(sha);updateCloudBoardStatus("已补充 "+added.length+" 张云端新卡片，保留手机原有名称和排列；其余差异可稍后处理。");return true;
+            }
+          }
+          showCloudConflict(sha); return false;
+        }
         if(mode !== "local" && remote && !localDirty && !(legacyCloud && token && remoteContent===content)){
           // The local version still matches its last sync; safely take the newer cloud version.
           installCloudBoard(remote);
@@ -2273,6 +2307,7 @@ body{padding-left:0}
           if(!remote && !localDirty && !local.selected.length && !local.sites.length && mode !== "local"){
             cloudState="pending"; cloudStateMessage=""; return true;
           }
+          if(publicRead){throw new Error("已通过网页读取卡片。上传接口暂不可用，本机改动已保留，请稍后重试");}
           if(!token){
             if(!cloudBackground) cloudBoardModal.classList.add("show"); $("#cloudBoardAuth").open = true;
             updateCloudBoardStatus("本机卡片已保存。请先填写 GitHub 上传授权，再点击同步卡片。");
