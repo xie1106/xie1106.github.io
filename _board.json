@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-31T03:29:05.437Z",
+  "updatedAt": "2026-12-31T04:27:33.312Z",
   "board": {
     "version": 1,
     "cards": {
@@ -156,6 +156,28 @@
         "meta": {
           "title": "仓库库位热力图"
         }
+      },
+      "site:https://xie1106.github.io/market-processing-monitor/": {
+        "item": {
+          "repo": {
+            "name": "xie1106.github.io/market-processing-monitor",
+            "description": "",
+            "html_url": "",
+            "updated_at": "2026-12-31T03:44:07.947Z",
+            "created_at": "2026-12-31T03:44:07.947Z"
+          },
+          "fileName": "自定义网站",
+          "url": "https://xie1106.github.io/market-processing-monitor/",
+          "title": "市场货加工时效监控系统",
+          "desc": "",
+          "updatedAt": "2026-12-31T03:44:07.947Z",
+          "createdAt": "2026-12-31T03:44:07.947Z",
+          "isSite": true,
+          "siteId": "smyb0s363"
+        },
+        "meta": {
+          "title": "市场货加工时效监控系统"
+        }
       }
     },
     "selected": [
@@ -165,25 +187,28 @@
       "site:https://xie1106.github.io/warehouse-schedule/%E6%94%B9%E6%A0%87%E8%AE%A1%E4%BB%B6.html",
       "site:https://xie1106.github.io/warehouse-schedule/",
       "site:https://xie1106.github.io/subcrew-cards/",
-      "site:https://xie1106.github.io/warehouse-schedule/%E4%BB%93%E5%BA%93%E7%83%AD%E5%8A%9B%E5%9B%BE.html"
+      "site:https://xie1106.github.io/warehouse-schedule/%E4%BB%93%E5%BA%93%E7%83%AD%E5%8A%9B%E5%9B%BE.html",
+      "site:https://xie1106.github.io/market-processing-monitor/"
     ],
     "order": [
       "site:https://xie1106.github.io/warehouse-schedule/",
-      "site:https://xie1106.github.io/warehouse-replenishment/",
-      "site:https://xie1106.github.io/defect-collect/%E5%AE%9A%E5%88%B6%E5%BA%93%E5%AD%98%E7%9B%91%E6%8E%A7.html",
       "site:https://xie1106.github.io/defect-collect/%E6%AC%A1%E5%93%81%E6%94%B6%E9%9B%86.html",
-      "site:https://xie1106.github.io/warehouse-schedule/%E6%94%B9%E6%A0%87%E8%AE%A1%E4%BB%B6.html",
-      "site:https://xie1106.github.io/subcrew-cards/",
-      "site:https://xie1106.github.io/warehouse-schedule/%E4%BB%93%E5%BA%93%E7%83%AD%E5%8A%9B%E5%9B%BE.html"
-    ],
-    "pinned": [
-      "site:https://xie1106.github.io/warehouse-schedule/",
+      "site:https://xie1106.github.io/market-processing-monitor/",
       "site:https://xie1106.github.io/warehouse-schedule/%E4%BB%93%E5%BA%93%E7%83%AD%E5%8A%9B%E5%9B%BE.html",
       "site:https://xie1106.github.io/warehouse-replenishment/",
       "site:https://xie1106.github.io/defect-collect/%E5%AE%9A%E5%88%B6%E5%BA%93%E5%AD%98%E7%9B%91%E6%8E%A7.html",
+      "site:https://xie1106.github.io/subcrew-cards/",
+      "site:https://xie1106.github.io/warehouse-schedule/%E6%94%B9%E6%A0%87%E8%AE%A1%E4%BB%B6.html"
+    ],
+    "pinned": [
+      "site:https://xie1106.github.io/warehouse-schedule/",
       "site:https://xie1106.github.io/defect-collect/%E6%AC%A1%E5%93%81%E6%94%B6%E9%9B%86.html",
-      "site:https://xie1106.github.io/warehouse-schedule/%E6%94%B9%E6%A0%87%E8%AE%A1%E4%BB%B6.html",
-      "site:https://xie1106.github.io/subcrew-cards/"
+      "site:https://xie1106.github.io/market-processing-monitor/",
+      "site:https://xie1106.github.io/warehouse-schedule/%E4%BB%93%E5%BA%93%E7%83%AD%E5%8A%9B%E5%9B%BE.html",
+      "site:https://xie1106.github.io/warehouse-replenishment/",
+      "site:https://xie1106.github.io/defect-collect/%E5%AE%9A%E5%88%B6%E5%BA%93%E5%AD%98%E7%9B%91%E6%8E%A7.html",
+      "site:https://xie1106.github.io/subcrew-cards/",
+      "site:https://xie1106.github.io/warehouse-schedule/%E6%94%B9%E6%A0%87%E8%AE%A1%E4%BB%B6.html"
     ],
     "names": {
       "site:https://xie1106.github.io/warehouse-replenishment/": "补货系统",
@@ -233,9 +258,14 @@
         "url": "https://xie1106.github.io/warehouse-schedule/%E4%BB%93%E5%BA%93%E7%83%AD%E5%8A%9B%E5%9B%BE.html",
         "title": "仓库库位热力图",
         "addedAt": "2026-12-31T03:23:01.033Z"
+      },
+      {
+        "id": "smyb0s363",
+        "url": "https://xie1106.github.io/market-processing-monitor/",
+        "title": "市场货加工时效监控系统",
+        "addedAt": "2026-12-31T03:44:07.947Z"
       }
     ],
-    "repos": [],
-    "revision": 1798687544020
+    "repos": []
   }
 }
