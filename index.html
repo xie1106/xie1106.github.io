@@ -366,43 +366,68 @@
   @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;scroll-behavior:auto!important;transition:none!important}}
 .workspace-loader{position:fixed;inset:11px 38px auto auto;z-index:20;display:flex;gap:9px;align-items:center;padding:9px 13px;background:#fff;border:1px solid var(--border);border-radius:10px;font-size:11px;color:var(--muted);box-shadow:var(--shadow)}
 html[data-workspace-ready="true"] .workspace-loader{display:none}
-@media(max-width:760px){.workspace-loader{top:68px;right:20px}}</style>
+@media(max-width:760px){.workspace-loader{top:68px;right:20px}}
+/* Compact workspace, shared desktop and phone layout. */
+.card-enter{animation:none;opacity:1}
+body{padding-left:0}
+.header{padding:26px 24px 18px}
+.header-inner{max-width:1240px;margin:0 auto;display:flex;align-items:center;flex-wrap:wrap;gap:14px}
+.header-inner h1{font-size:23px;letter-spacing:0;margin:0}
+.header-actions{margin-left:auto;display:flex;align-items:center;gap:10px}
+.save-panel{width:auto;min-width:0;max-width:none;padding:9px 11px;gap:7px;border-radius:9px}
+#saveTitle{font-size:12px;font-weight:500}#saveDetail[hidden]{display:none}
+#addBtn{order:0;padding:10px 14px}
+.toolbar-wrap{max-width:1288px;padding:0 24px}
+.toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+.search{flex:1;max-width:500px;min-width:160px;padding:10px 12px}
+.view-switch{display:flex;gap:3px;padding:3px;background:#eaf0ed;border-radius:9px}
+.view-switch .nav-button{margin:0;width:auto;gap:7px;padding:7px 11px;font-size:12px;white-space:nowrap}
+.view-switch .nav-button.active{background:#fff;box-shadow:0 1px 3px #182b3510}
+.view-switch span{font-size:11px;color:var(--muted)}
+.tool-group{width:auto;margin:0}.result-count,.chips[hidden],.footer{display:none}
+.main{max-width:1288px;margin:0 auto;padding:20px 24px 45px}
+.cloud-alert{margin-bottom:14px}.grid{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+@media(min-width:1600px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:600px){
+ .header{padding:18px 16px 14px}.header-inner{gap:12px}.header-inner h1{font-size:20px}
+ .header-actions{gap:7px}.save-panel{padding:8px;border:0;background:transparent;gap:5px}#saveTitle{font-size:11px}
+ #addBtn{padding:8px 10px;font-size:12px}#addBtn svg{display:none}
+ .toolbar-wrap{padding:0 16px}.toolbar{gap:10px}.search{flex-basis:100%;max-width:none;min-width:0}
+ .view-switch .nav-button{padding:7px 12px}.tool-group{margin-left:auto;width:auto}.sort-sel{padding:8px 25px 8px 9px}
+ .main{padding:16px 16px 35px}.grid{grid-template-columns:minmax(0,1fr);gap:12px}.card{min-height:170px;padding:18px}
+ .workspace-loader{top:8px;right:16px}.modal{max-height:90dvh}.lib-add{flex-wrap:wrap}
+}
+@media(max-width:360px){.header-inner h1{font-size:18px}.header-actions{gap:3px}#saveTitle{max-width:65px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+</style>
 </head>
 <body>
 
-<aside class="sidebar" aria-label="主导航">
-  <div class="brand"><span class="brand-mark">▦</span> 网页工作台</div>
-  <div class="nav-label">WORKSPACE</div>
-  <button class="nav-button active" id="navAll">▦ <span>全部卡片</span><span class="nav-count" id="navAllCount">0</span></button>
-  <button class="nav-button" id="navFavorites">☆ <span>我的收藏</span><span class="nav-count" id="navFavoriteCount">0</span></button>
-  <button class="nav-button" data-side="add" id="navAdd">＋ <span>添加网页</span></button>
-  <button class="nav-button" data-side="cloud" id="navCloud">☁ <span>云端与恢复</span></button>
-  <div class="sidebar-note">常用的网页，放在一起。<br>选择与排列随你保存，<br>换台电脑，也能继续。</div>
-</aside>
 <header class="header">
   <div class="header-inner">
-    <div>
-      <div class="eyebrow">YOUR DAILY SPACE</div>
-      <h1>我的网页工作台</h1>
-      <div class="sub">把常用网页留在手边，每次打开接着用。<br>工作台 <code id="userTag">xie1106</code> · 手动添加网页，卡片跨电脑同步</div>
+    <h1>网页工作台</h1>
+    <div class="header-actions">
+      <button class="save-panel" id="savePanel" data-state="busy" title="查看云端同步状态">
+        <span class="save-dot"></span><span id="saveTitle">正在同步</span><span id="saveDetail" hidden></span>
+      </button>
+      <button class="btn btn-trash" id="addBtn" title="手动添加网页卡片">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+        添加卡片
+        <span class="badge-count" id="addCount" style="display:none">0</span>
+      </button>
     </div>
-    <button class="save-panel" id="savePanel" data-state="busy" title="查看保存状态与云端恢复">
-      <span class="save-dot"></span><span><span class="save-title" id="saveTitle">正在恢复工作台</span><span class="save-detail" id="saveDetail">先显示本机卡片，再核对云端记录</span></span><span style="margin-left:auto;color:var(--muted)">↗</span>
-    </button>
   </div>
 </header>
 
 <div class="toolbar-wrap">
-  <div class="workspace-summary" aria-label="工作台概览">
-    <div><strong id="metricCards">0</strong><span>个常用网页</span></div>
-    <div><strong id="metricFavorites">0</strong><span>个收藏</span></div>
-    <div><strong id="metricSources">0</strong><span>个来源</span></div>
-  </div>
   <div class="cloud-alert" id="cloudAlert" hidden><span id="cloudAlertText"></span><button class="btn" id="cloudAlertAction">查看并处理</button></div>
   <div class="toolbar">
     <div class="search">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
-      <input id="searchInput" type="text" placeholder="搜索网页标题、描述、仓库名…">
+      <input id="searchInput" type="text" placeholder="搜索网页">
+    </div>
+    <div class="view-switch" aria-label="卡片筛选">
+      <button class="nav-button active" id="navAll">全部 <span id="navAllCount">0</span></button>
+      <button class="nav-button" id="navFavorites">收藏 <span id="navFavoriteCount">0</span></button>
     </div>
     <div class="tool-group">
       <select class="sort-sel" id="sortSel">
@@ -416,19 +441,15 @@ html[data-workspace-ready="true"] .workspace-loader{display:none}
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
         更新网页库
       </button>
-      <button class="btn btn-trash" id="addBtn" title="手动添加网页卡片">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
-        添加卡片
-        <span class="badge-count" id="addCount" style="display:none">0</span>
-      </button>
+
     </div>
     <div class="result-count" id="resultCount"></div>
-    <div class="chips" id="chips"></div>
+    <div class="chips" id="chips" hidden></div>
   </div>
 </div>
 
 <main class="main">
-  <div class="board-hint"><span>你的排列，由你决定 · 拖动排序 · ☆ 收藏置顶 · T 更新标题</span><span id="lastSync" role="status"></span></div>
+  <span id="lastSync" hidden></span>
   <div class="grid" id="grid"></div>
 </main>
 
@@ -615,7 +636,7 @@ html[data-workspace-ready="true"] .workspace-loader{display:none}
   const siteTitleInput = $("#siteTitle");
   const siteAddBtn = $("#siteAddBtn");
   const TOKEN_KEY = `reporthub:token`; // 上传授权仅保存在当前浏览器，绝不写入仓库文件
-  $("#userTag").textContent = user;
+
 
   // 获取存储的 GitHub Token
   function getToken(){
@@ -2051,14 +2072,15 @@ html[data-workspace-ready="true"] .workspace-loader{display:none}
     else{ title="尚未建立云端工作台"; detail="已有记录会自动恢复；首次添加后请连接上传授权"; cloudState="pending"; }
     $("#cloudBoardBtn").textContent = dirty ? "云端卡片 · 待上传" : "云端卡片";
     $("#cloudBoardStatus").textContent=detail;
-    $("#saveTitle").textContent=title; $("#saveDetail").textContent=detail;
+    const compact = conflict ? "版本待确认" : cloudState === "error" ? "同步失败" : cloudBoardBusy ? "正在同步" : dirty ? (getToken()?"等待上传":"有改动待上传") : base ? "已同步" : "连接云端";
+    $("#saveTitle").textContent=compact; $("#saveDetail").textContent=detail;
+    $("#savePanel").title=title+"。"+detail;
+    $("#savePanel").setAttribute("aria-label",title+"。"+detail);
     $("#savePanel").dataset.state=cloudState;
-    const warning = conflict || cloudState === "error" || !getToken() || base?.legacy;
+    const warning = conflict || cloudState === "error";
     $("#cloudAlert").hidden=!warning; $("#cloudAlertText").textContent=detail;
-    $("#metricCards").textContent=selectedSet.size; $("#navAllCount").textContent=selectedSet.size;
-    $("#metricFavorites").textContent=[...pinnedSet].filter(key=>selectedSet.has(key)).length;
-    $("#navFavoriteCount").textContent=$("#metricFavorites").textContent;
-    $("#metricSources").textContent=new Set(Object.values(boardSnapshots).filter(snap=>snap?.item?.repo).map(snap=>snap.item.isSite?new URL(snap.item.url).hostname:snap.item.repo.full_name||(snap.item.repo.owner?.login||user)+"/"+snap.item.repo.name)).size;
+    $("#navAllCount").textContent=selectedSet.size;
+    $("#navFavoriteCount").textContent=[...pinnedSet].filter(key=>selectedSet.has(key)).length;
   }
   function rememberCloudBoard(sha, content, legacy=false){
     try{ localStorage.setItem(CLOUD_BOARD_KEY, JSON.stringify({sha,content,legacy,syncedAt:new Date().toISOString()})); cloudState="saved"; cloudStateMessage=""; }
@@ -2180,8 +2202,7 @@ html[data-workspace-ready="true"] .workspace-loader{display:none}
         const remoteChanged = base ? base.sha !== sha : !!remote;
         if(mode !== "local" && remote && localDirty && remoteChanged){ showCloudConflict(sha); return false; }
         if(mode !== "local" && remote && !localDirty && !(legacyCloud && token && remoteContent===content)){
-          // Existing cards are never replaced without an explicit version choice.
-          if(local.selected.length || local.sites.length){ showCloudConflict(sha); return false; }
+          // The local version still matches its last sync; safely take the newer cloud version.
           installCloudBoard(remote);
           rememberCloudBoard(sha,remoteContent,legacyCloud);
         }else{
@@ -2419,13 +2440,13 @@ html[data-workspace-ready="true"] .workspace-loader{display:none}
   $("#cloudBoardSyncBtn").addEventListener("click", ()=>syncCloudBoard());
   $("#cloudBoardDownloadBtn").addEventListener("click", ()=>syncCloudBoard("remote"));
   $("#cloudBoardUploadBtn").addEventListener("click", ()=>syncCloudBoard("local"));
-  for(const id of ["savePanel","cloudAlertAction","navCloud"]){
+  for(const id of ["savePanel","cloudAlertAction"]){
     $("#"+id).addEventListener("click",()=>{
       updateCloudBoardStatus(); cloudBoardModal.classList.add("show");
       if(!getToken()) $("#cloudBoardAuth").open=true;
     });
   }
-  $("#navAdd").addEventListener("click",()=>window.__openLib());
+
   function setFavoriteView(enabled){
     favoritesOnly=enabled;
     $("#navAll").classList.toggle("active",!enabled); $("#navFavorites").classList.toggle("active",enabled);
