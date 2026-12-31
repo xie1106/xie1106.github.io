@@ -425,6 +425,24 @@ body{padding-left:0}
  .card-confirm .actions{gap:6px}.card-confirm svg{display:none}.card-confirm p{overflow-wrap:anywhere}
  .card-confirm .btn-cancel,.card-confirm .btn-danger{font-size:11px;padding:7px 9px}
 }
+
+/* Card actions stay quiet; the card itself opens the webpage. */
+.card{cursor:pointer}.card-title-edit{cursor:text}
+.card-actions{top:9px;right:9px;gap:4px}
+.card-actions .card-del{display:flex;opacity:1;width:28px;height:28px;background:transparent;color:#a0aaa6;border:0;border-radius:7px}
+.card-actions .card-del:hover{background:#fff0f0;color:#d95353}
+.card-actions .card-pin,.card-actions .card-pin.pinned{position:absolute;right:0;top:31px;width:28px;height:28px;background:transparent;border:0;border-radius:7px;color:#9ba9a3;box-shadow:none;opacity:1}
+.card-actions .card-pin.pinned{color:#8a9e95}
+.card-actions .card-pin svg{width:17px;height:17px;stroke-width:1.5;fill:none}
+.card-actions .card-pin.pinned svg{fill:#e1ebe6;stroke:#708d7e}
+.card-title{padding-right:30px}
+@media(max-width:600px){
+ .card{min-height:110px;padding:17px 12px;justify-content:center}
+ .card-title{flex:0;padding:4px 26px 4px 0;font-size:15px;line-height:1.55}
+ .card-actions{position:absolute;top:6px;right:5px;height:28px;margin:0}
+ .card-actions .card-pin,.card-actions .card-pin.pinned{top:35px}
+ .card-edit-input{font-size:16px}
+}
 </style>
 </head>
 <body>
@@ -1498,15 +1516,16 @@ body{padding-left:0}
       const cat = categorize(it, meta);
       const key = itemKey(it);
       const defaultTitle = it.isSite
-        ? (customNames[key] || meta.h1 || meta.title || it.title || it.repo.name)
+        ? (meta.title || meta.h1 || it.title || it.repo.name)
         : (meta.h1 || meta.title || it.title || it.repo.description || fileNameLabel(it.fileName));
       const customName = customNames[key];
       const shortTitle = customName || defaultTitle;
       const delay = Math.min(i*50, 400);
       const isPinned = pinnedSet.has(key);
       const isIndex = it.fileName === "index.html" || it.fileName === "index.htm";
-      return `<article tabindex="0" aria-label="${escapeHtml(shortTitle)}，Alt 加方向键移动" class="card ${isPinned?'pinned':''} card-enter" style="animation-delay:${delay}ms" data-key="${escapeHtml(key)}">
+      return `<article tabindex="0" aria-label="${escapeHtml(shortTitle)}，Alt 加方向键移动" class="card ${isPinned?'pinned':''} card-enter" style="animation-delay:${delay}ms" data-key="${escapeHtml(key)}" data-url="${escapeHtml(it.url)}">
         <div class="card-actions">
+          <button class="card-del" data-del="${escapeHtml(key)}" title="删除卡片" aria-label="删除卡片"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
           <button class="card-pin ${isPinned?'pinned':''}" data-pin="${escapeHtml(key)}" title="${isPinned?'取消置顶':'置顶'}">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="${isPinned?'currentColor':'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2 7h7l-5.5 4 2 7-5.5-4-5.5 4 2-7L3 9h7z"/></svg>
           </button>
@@ -1525,20 +1544,6 @@ body{padding-left:0}
           ${it.isSite
             ? `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg> ${escapeHtml(it.repo.name)}`
             : `<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .3a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.2c-3.3.7-4-1.4-4-1.4-.6-1.4-1.3-1.8-1.3-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.7-.3-5.5-1.3-5.5-5.9 0-1.3.5-2.4 1.2-3.2 0-.3-.5-1.5.2-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.7 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .3z"/></svg> ${escapeHtml(it.repo.name)}<span class="sep">/</span>${escapeHtml(it.fileName)}${isIndex?'<span class="sep">(首页)</span>':''}`}
-        </div>
-        <div class="card-foot">
-          <a class="btn-primary" href="${escapeHtml(it.url)}" target="_blank" rel="noopener">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-            ${it.sourceOnly ? "查看仓库文件" : "查看网页"}
-          </a>
-          <button class="btn-ghost" data-share="${escapeHtml(it.url)}" title="复制链接分享">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-            分享
-          </button>
-          ${it.isSite ? "" : `<a class="btn-ghost" href="${escapeHtml(it.repo.html_url)}" target="_blank" rel="noopener" title="查看源码仓库">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
-            源码
-          </a>`}
         </div>
       </article>`;
     }).join("");
@@ -1580,7 +1585,7 @@ body{padding-left:0}
           if(saved) return;
           saved = true;
           const val = input.value.trim();
-          if(val && val !== defaultTitle){
+          if(val){
             customNames[key] = val;
           }else{
             delete customNames[key];
@@ -1640,23 +1645,15 @@ body{padding-left:0}
   function attachDragEvents(){
     grid.querySelectorAll(".card").forEach(card=>{
       card.addEventListener("pointerdown", onPointerDown);
-      let holdTimer=null, holdStart=null;
-      const cancelHold=()=>{clearTimeout(holdTimer);holdTimer=null;holdStart=null;card.classList.remove("holding");};
-      card.addEventListener("pointerdown",e=>{
-        if(e.button!==0 || e.target.closest("a,input,textarea,select,.card-confirm,.card-pin")) return;
-        cancelHold(); holdStart={x:e.clientX,y:e.clientY,id:e.pointerId};
-        holdTimer=setTimeout(()=>{
-          if(!holdStart) return;
-          card._ignoreTitleUntil=Date.now()+1000;
-          if(dragState) cleanupDrag();
-          cancelHold();
-          if(navigator.vibrate) navigator.vibrate(25);
-          showDeleteConfirm(card.dataset.key,card);
-        },650);
+      card.addEventListener("click",event=>{
+        if(event.target.closest("button,a,input,textarea,select,.card-confirm") || Date.now()<(card._ignoreOpenUntil||0)) return;
+        window.open(card.dataset.url,"_blank","noopener");
       });
-      card.addEventListener("pointermove",e=>{if(holdStart && Math.hypot(e.clientX-holdStart.x,e.clientY-holdStart.y)>10)cancelHold();});
-      for(const event of ["pointerup","pointercancel","pointerleave"])card.addEventListener(event,cancelHold);
-      card.addEventListener("contextmenu",e=>{if(!e.target.closest("a,input"))e.preventDefault();});
+      card.addEventListener("keydown",event=>{
+        if(event.target===card && !event.altKey && ["Enter"," "].includes(event.key)){
+          event.preventDefault();window.open(card.dataset.url,"_blank","noopener");
+        }
+      });
       card.addEventListener("keydown", event => {
         if(!event.altKey || !["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(event.key) || event.target !== card) return;
         const cards = [...grid.querySelectorAll(".card")];
@@ -1820,6 +1817,7 @@ body{padding-left:0}
     const fromKey = dragState.key;
     const started = dragState.started;
     const moved = dragState.moved;
+    if(started && moved) card._ignoreOpenUntil=Date.now()+500;
 
     card.classList.remove("dragging");
     card.classList.remove("pressing");
