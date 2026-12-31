@@ -443,6 +443,18 @@ body{padding-left:0}
  .card-actions .card-pin,.card-actions .card-pin.pinned{top:35px}
  .card-edit-input{font-size:16px}
 }
+
+/* Blue cards, with favorite immediately left of remove. */
+.card,.card.pinned{background:#edf5ff;border-color:#c9def8;box-shadow:none}
+.card.pinned::before{background:#7ca9df}.card:hover,.card.pinned:hover{background:#e5f0ff;border-color:#91b8e9}
+.card-title{color:#254b79;padding-right:0;padding-top:31px}
+.card-title-edit{cursor:pointer}.card-title-edit:hover{color:#1d5ca5}
+.card-actions{display:flex;align-items:center;top:7px;right:7px;gap:1px;height:28px}
+.card-actions .card-pin,.card-actions .card-pin.pinned{position:static;order:-1;top:auto;right:auto;width:28px;height:28px;background:transparent;border:0;color:#7592b2}
+.card-actions .card-pin.pinned{color:#3475bd}
+.card-actions .card-pin.pinned svg{fill:#c7dffc;stroke:#3475bd}
+.card-actions .card-del{color:#8299b4}
+@media(max-width:600px){.card{min-height:114px;padding:13px 12px;justify-content:flex-start}.card-title{padding:28px 0 2px;font-size:15px;line-height:1.5}.card-actions{top:5px;right:5px}.card-actions .card-pin,.card-actions .card-pin.pinned{position:static;top:auto;right:auto}}
 </style>
 </head>
 <body>
@@ -1534,7 +1546,7 @@ body{padding-left:0}
           <span class="badge ${cat.key}"><span class="dot"></span>${cat.label}</span>
           <span class="card-date" title="更新于 ${fmtDate(it.updatedAt)}">${relativeTime(it.updatedAt)}</span>
         </div>
-        <div class="card-title"><button class="card-title-edit" data-edit="${escapeHtml(key)}" data-default="${escapeHtml(defaultTitle)}" title="点击修改标题">${escapeHtml(shortTitle)}</button></div>
+        <div class="card-title"><span class="card-title-edit" data-edit="${escapeHtml(key)}" data-default="${escapeHtml(defaultTitle)}" title="长按卡片修改名称">${escapeHtml(shortTitle)}</span></div>
         ${it.sourceOnly ? '<div class="card-desc">未确认发布为网页，打开仓库源文件</div>' : ''}
         <div class="card-desc card-time">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
@@ -1567,9 +1579,9 @@ body{padding-left:0}
     });
 
     grid.querySelectorAll("[data-edit]").forEach(btn=>{
-      btn.addEventListener("click", e=>{
+      btn.addEventListener("renamecard", e=>{
         e.stopPropagation();
-        if(Date.now() < (btn.closest(".card")._ignoreTitleUntil || 0)) return;
+        if(btn.closest(".card").querySelector(".card-edit-input")) return;
         const key = btn.dataset.edit;
         const defaultTitle = btn.dataset.default;
         const card = btn.closest(".card");
@@ -1645,6 +1657,22 @@ body{padding-left:0}
   function attachDragEvents(){
     grid.querySelectorAll(".card").forEach(card=>{
       card.addEventListener("pointerdown", onPointerDown);
+      let renameTimer=null,press=null;
+      const cancelRename=()=>{clearTimeout(renameTimer);renameTimer=null;press=null;};
+      card.addEventListener("pointerdown",event=>{
+        if(event.button!==0 || event.target.closest("button,a,input,textarea,select,.card-confirm"))return;
+        cancelRename();press={x:event.clientX,y:event.clientY};
+        renameTimer=setTimeout(()=>{
+          if(!press || dragState?.started)return;
+          if(dragState)cleanupDrag();
+          cancelRename();card._ignoreOpenUntil=Date.now()+1500;
+          card.querySelector("[data-edit]")?.dispatchEvent(new Event("renamecard"));
+        },600);
+      });
+      card.addEventListener("pointermove",event=>{if(press&&Math.hypot(event.clientX-press.x,event.clientY-press.y)>10)cancelRename();});
+      for(const event of ["pointerup","pointercancel","pointerleave"])card.addEventListener(event,cancelRename);
+      card.addEventListener("contextmenu",event=>{if(!event.target.closest("input,a"))event.preventDefault();});
+      card.addEventListener("keydown",event=>{if(event.key==="F2"&&event.target===card){event.preventDefault();card.querySelector("[data-edit]")?.dispatchEvent(new Event("renamecard"));}});
       card.addEventListener("click",event=>{
         if(event.target.closest("button,a,input,textarea,select,.card-confirm") || Date.now()<(card._ignoreOpenUntil||0)) return;
         window.open(card.dataset.url,"_blank","noopener");
